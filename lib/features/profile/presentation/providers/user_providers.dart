@@ -1,0 +1,41 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/domain/entities/user_profile.dart';
+import '../../../../core/domain/providers/core_providers.dart';
+
+/// Streams all persisted user profiles ordered by creation/id.
+final usersStreamProvider = StreamProvider<List<UserProfile>>((ref) {
+  return ref.watch(userRepositoryProvider).watchUsers();
+});
+
+/// Holds the currently selected user ID, or `null` to default to the first user.
+class SelectedUserIdNotifier extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void selectUser(int? userId) {
+    state = userId;
+  }
+}
+
+/// Riverpod 3.5 NotifierProvider for the active selected user ID.
+final selectedUserIdProvider =
+    NotifierProvider<SelectedUserIdNotifier, int?>(SelectedUserIdNotifier.new);
+
+/// Resolves the active [UserProfile] from [usersStreamProvider] and [selectedUserIdProvider].
+final activeUserProvider = Provider<AsyncValue<UserProfile?>>((ref) {
+  final usersAsync = ref.watch(usersStreamProvider);
+  final selectedId = ref.watch(selectedUserIdProvider);
+
+  return usersAsync.whenData((users) {
+    if (users.isEmpty) return null;
+    if (selectedId != null) {
+      for (final user in users) {
+        if (user.id == selectedId) {
+          return user;
+        }
+      }
+    }
+    return users.first;
+  });
+});

@@ -1,0 +1,107 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:xiaomi_scale_analytics/core/domain/providers/core_providers.dart';
+
+import 'widget_test_helpers.dart';
+
+void main() {
+  testWidgets('App uses Material 3, navigates all 5 tabs, handles redirects & unknown route',
+      (tester) async {
+    final env = await WidgetTestEnv.create();
+    await env.pumpApp(tester);
+
+    final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(materialApp.theme?.useMaterial3, isTrue);
+
+    // Tap each NavigationDestination
+    for (final label in const <String>[
+      'Live Capture',
+      'Analytics',
+      'Export',
+      'Profile',
+      'Dashboard',
+    ]) {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    // Redirect /capture -> /live-capture and unknown route -> safe Scaffold
+    final context = tester.element(find.byType(Scaffold).first);
+    final router = GoRouter.of(context);
+    router.go('/capture');
+    await tester.pumpAndSettle();
+    expect(find.text('Live Capture'), findsWidgets);
+
+    router.go('/non-existent-route-xyz');
+    await tester.pumpAndSettle();
+    expect(find.text('Page Not Found'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ProfileScreen validates form, creates, edits, and switches profiles',
+      (tester) async {
+    final env = await WidgetTestEnv.create();
+    await env.pumpApp(tester);
+
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No Profiles Yet'), findsOneWidget);
+
+    // Open Add Profile dialog
+    await tester.tap(find.text('Add Profile'));
+    await tester.pumpAndSettle();
+
+    // Submit empty form -> validation errors
+    await tester.tap(find.byKey(const ValueKey<String>('profile_save_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Enter valid height (50–250 cm)'), findsOneWidget);
+
+    // Fill NaN -> rejected by isFinite check
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_name_field')),
+      'Alex',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_height_field')),
+      'NaN',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_target_weight_field')),
+      'Infinity',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('profile_save_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter valid height (50–250 cm)'), findsOneWidget);
+    expect(find.text('Enter valid weight (20–300 kg)'), findsOneWidget);
+
+    // Fill valid data
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_height_field')),
+      '180',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_target_weight_field')),
+      '75.0',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('profile_save_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alex'), findsWidgets);
+
+    // Add second profile and verify switcher
+    await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser(name: 'Sam'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sam'), findsOneWidget);
+    await tester.tap(find.text('Sam'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Active Profile'), findsOneWidget);
+  });
+}

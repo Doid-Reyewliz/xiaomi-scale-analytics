@@ -1,0 +1,39 @@
+name: xiaomi_scale_analytics
+description: Offline-first Xiaomi BLE scale analytics and body composition tracking app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  sqlite3: ^3.9.1
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  fl_chart: ^1.3.1
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  csv: ^8.0.0
+  share_plus: ^13.3.1
+  intl: ^0.20.3
+  flutter_blue_plus: ^2.3.15
+  permission_handler: ^13.0.2
+  go_router: ^18.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  drift_dev: ^2.35.3
+  build_runner: ^2.17.1
+  mocktail: ^1.0.5
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
