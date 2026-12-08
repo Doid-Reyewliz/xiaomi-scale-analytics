@@ -1,5 +1,593 @@
 package com.example.xiaomi_scale_analytics
 
-import io.flutter.embedding.android.FlutterActivity
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import java.io.File
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
+import androidx.health.connect.client.records.BoneMassRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Device
+import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.units.Percentage
+import androidx.health.connect.client.units.Power
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterFragmentActivity() {
+    private val soundChannelName = "com.example.xiaomi_scale_analytics/sound"
+    private val themeChannelName = "com.example.xiaomi_scale_analytics/theme"
+    private val healthChannelName = "com.example.xiaomi_scale_analytics/health_connect"
+    private val backupPickerChannelName = "com.example.xiaomi_scale_analytics/backup_picker"
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val isoDateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+    private var activeToneGenerator: ToneGenerator? = null
+    private val releaseRunnable = Runnable {
+        activeToneGenerator?.release()
+        activeToneGenerator = null
+    }
+
+    private val healthPermissions: Set<String> = setOf(
+        HealthPermission.getWritePermission(WeightRecord::class),
+        HealthPermission.getWritePermission(BodyFatRecord::class),
+        HealthPermission.getWritePermission(LeanBodyMassRecord::class),
+        HealthPermission.getWritePermission(BoneMassRecord::class),
+        HealthPermission.getWritePermission(BodyWaterMassRecord::class),
+        HealthPermission.getWritePermission(BasalMetabolicRateRecord::class),
+        HealthPermission.getReadPermission(StepsRecord::class),
+        HealthPermission.getReadPermission(SleepSessionRecord::class),
+    )
+
+    private var pendingPermissionResult: MethodChannel.Result? = null
+    private lateinit var requestHealthPermissionsLauncher: ActivityResultLauncher<Set<String>>
+
+    private var pendingBackupPickResult: MethodChannel.Result? = null
+    private lateinit var openJsonBackupLauncher: ActivityResultLauncher<Array<String>>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        openJsonBackupLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            val pending = pendingBackupPickResult
+            pendingBackupPickResult = null
+            if (pending == null) return@registerForActivityResult
+            if (uri == null) {
+                pending.success(null)
+                return@registerForActivityResult
+            }
+            activityScope.launch {
+                try {
+                    val tempFile = withContext(Dispatchers.IO) {
+                        val out = File(cacheDir, "restore_backup_${System.currentTimeMillis()}.json")
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            out.outputStream().use { output -> input.copyTo(output) }
+                        } ?: throw IllegalStateException("Unable to read selected file")
+                        out
+                    }
+                    pending.success(tempFile.absolutePath)
+                } catch (e: Exception) {
+                    pending.error("BACKUP_PICK_ERROR", e.message, null)
+                }
+            }
+        }
+        requestHealthPermissionsLauncher = registerForActivityResult(
+            PermissionController.createRequestPermissionResultContract(),
+        ) { granted ->
+            val pending = pendingPermissionResult
+            pendingPermissionResult = null
+            if (pending != null) {
+                val hasWeight = granted.contains(
+                    HealthPermission.getWritePermission(WeightRecord::class),
+                )
+                val hasSteps = granted.contains(
+                    HealthPermission.getReadPermission(StepsRecord::class),
+                )
+                val hasSleep = granted.contains(
+                    HealthPermission.getReadPermission(SleepSessionRecord::class),
+                )
+                pending.success(
+                    mapOf(
+                        "granted" to (granted.containsAll(healthPermissions) || hasWeight || hasSteps || hasSleep),
+                        "hasAllPermissions" to granted.containsAll(healthPermissions),
+                        "hasWeightPermission" to hasWeight,
+                        "hasActivityReadPermission" to (hasSteps || hasSleep),
+                        "grantedCount" to granted.intersect(healthPermissions).size,
+                        "requiredCount" to healthPermissions.size,
+                    ),
+                )
+            }
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, soundChannelName).setMethodCallHandler { call, result ->
+            if (call.method == "playCompletionSound") {
+                result.success(playCompletionTone())
+            } else {
+                result.notImplemented()
+            }
+        }
+
+        MethodChannel(messenger, themeChannelName).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getDynamicSeedColor" -> result.success(readDynamicSeedColor())
+                "getDynamicPalette" -> result.success(readDynamicPalette())
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(messenger, backupPickerChannelName).setMethodCallHandler { call, result ->
+            if (call.method == "pickJsonBackupFile") {
+                if (pendingBackupPickResult != null) {
+                    result.error("PICK_IN_PROGRESS", "File picker already open", null)
+                } else {
+                    pendingBackupPickResult = result
+                    try {
+                        openJsonBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    } catch (e: Exception) {
+                        pendingBackupPickResult = null
+                        result.error("PICK_LAUNCH_ERROR", e.message, null)
+                    }
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
+
+        MethodChannel(messenger, healthChannelName).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getStatus" -> handleHealthStatus(result)
+                "requestPermissions" -> handleRequestHealthPermissions(result)
+                "syncMeasurements" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val items = call.argument<List<Map<String, Any?>>>("measurements")
+                        ?: emptyList()
+                    handleSyncMeasurements(items, result)
+                }
+                "readActivitySummary" -> {
+                    val startMs = (call.argument<Number>("startMs"))?.toLong()
+                    val endMs = (call.argument<Number>("endMs"))?.toLong()
+                    if (startMs == null || endMs == null) {
+                        result.error("INVALID_ARGS", "startMs and endMs are required", null)
+                    } else {
+                        handleReadActivitySummary(startMs, endMs, result)
+                    }
+                }
+                "openSettings" -> {
+                    result.success(openHealthConnectSettings())
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun readDynamicSeedColor(): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return try {
+            ContextCompat.getColor(this, android.R.color.system_accent1_500)
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    private fun readDynamicPalette(): Map<String, Int>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return try {
+            mapOf(
+                "primary" to ContextCompat.getColor(this, android.R.color.system_accent1_500),
+                "secondary" to ContextCompat.getColor(this, android.R.color.system_accent2_500),
+                "tertiary" to ContextCompat.getColor(this, android.R.color.system_accent3_500),
+            )
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    private fun handleHealthStatus(result: MethodChannel.Result) {
+        val sdkStatus = HealthConnectClient.getSdkStatus(this)
+        if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            val statusName = when (sdkStatus) {
+                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "update_required"
+                else -> "unavailable"
+            }
+            result.success(
+                mapOf(
+                    "available" to false,
+                    "status" to statusName,
+                    "grantedCount" to 0,
+                    "requiredCount" to healthPermissions.size,
+                    "hasAllPermissions" to false,
+                    "hasWeightPermission" to false,
+                    "hasActivityReadPermission" to false,
+                ),
+            )
+            return
+        }
+
+        activityScope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(this@MainActivity)
+                val granted = withContext(Dispatchers.IO) {
+                    client.permissionController.getGrantedPermissions()
+                }
+                val matched = granted.intersect(healthPermissions)
+                val hasWeight = granted.contains(
+                    HealthPermission.getWritePermission(WeightRecord::class),
+                )
+                val hasActivityRead = granted.contains(
+                    HealthPermission.getReadPermission(StepsRecord::class),
+                ) || granted.contains(
+                    HealthPermission.getReadPermission(SleepSessionRecord::class),
+                )
+                result.success(
+                    mapOf(
+                        "available" to true,
+                        "status" to "available",
+                        "grantedCount" to matched.size,
+                        "requiredCount" to healthPermissions.size,
+                        "hasAllPermissions" to matched.containsAll(healthPermissions),
+                        "hasWeightPermission" to hasWeight,
+                        "hasActivityReadPermission" to hasActivityRead,
+                    ),
+                )
+            } catch (e: Exception) {
+                result.error("HEALTH_CONNECT_STATUS_ERROR", e.message, null)
+            }
+        }
+    }
+
+    private fun handleRequestHealthPermissions(result: MethodChannel.Result) {
+        val sdkStatus = HealthConnectClient.getSdkStatus(this)
+        if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            result.success(
+                mapOf(
+                    "granted" to false,
+                    "hasAllPermissions" to false,
+                    "hasWeightPermission" to false,
+                    "hasActivityReadPermission" to false,
+                    "grantedCount" to 0,
+                    "requiredCount" to healthPermissions.size,
+                ),
+            )
+            return
+        }
+        if (pendingPermissionResult != null) {
+            result.error("PERMISSION_IN_PROGRESS", "Permission request already in progress", null)
+            return
+        }
+        pendingPermissionResult = result
+        try {
+            requestHealthPermissionsLauncher.launch(healthPermissions)
+        } catch (e: Exception) {
+            pendingPermissionResult = null
+            result.error("PERMISSION_LAUNCH_ERROR", e.message, null)
+        }
+    }
+
+    private fun handleReadActivitySummary(
+        startMs: Long,
+        endMs: Long,
+        result: MethodChannel.Result,
+    ) {
+        val sdkStatus = HealthConnectClient.getSdkStatus(this)
+        if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            result.success(mapOf("days" to emptyList<Map<String, Any>>()))
+            return
+        }
+
+        activityScope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(this@MainActivity)
+                val granted = withContext(Dispatchers.IO) {
+                    client.permissionController.getGrantedPermissions()
+                }
+                val canSteps = granted.contains(
+                    HealthPermission.getReadPermission(StepsRecord::class),
+                )
+                val canSleep = granted.contains(
+                    HealthPermission.getReadPermission(SleepSessionRecord::class),
+                )
+                if (!canSteps && !canSleep) {
+                    result.success(mapOf("days" to emptyList<Map<String, Any>>()))
+                    return@launch
+                }
+
+                val startInstant = Instant.ofEpochMilli(startMs)
+                val endInstant = Instant.ofEpochMilli(endMs)
+                val zone = ZoneId.systemDefault()
+                val stepsByDate = mutableMapOf<String, Long>()
+                val sleepMinutesByDate = mutableMapOf<String, Long>()
+
+                withContext(Dispatchers.IO) {
+                    if (canSteps) {
+                        var pageToken: String? = null
+                        do {
+                            val response = client.readRecords(
+                                ReadRecordsRequest(
+                                    recordType = StepsRecord::class,
+                                    timeRangeFilter = TimeRangeFilter.between(startInstant, endInstant),
+                                    pageToken = pageToken,
+                                ),
+                            )
+                            for (rec in response.records) {
+                                val dayKey = rec.startTime.atZone(zone).toLocalDate().format(isoDateFormatter)
+                                stepsByDate[dayKey] = (stepsByDate[dayKey] ?: 0L) + rec.count
+                            }
+                            pageToken = response.pageToken
+                        } while (pageToken != null)
+                    }
+
+                    if (canSleep) {
+                        var pageToken: String? = null
+                        // Extend sleep query 12h earlier to capture overnight sleep ending on start date
+                        val sleepStart = startInstant.minus(Duration.ofHours(12))
+                        do {
+                            val response = client.readRecords(
+                                ReadRecordsRequest(
+                                    recordType = SleepSessionRecord::class,
+                                    timeRangeFilter = TimeRangeFilter.between(sleepStart, endInstant),
+                                    pageToken = pageToken,
+                                ),
+                            )
+                            for (session in response.records) {
+                                if (session.endTime.isBefore(startInstant)) continue
+                                val minutes = Duration.between(session.startTime, session.endTime).toMinutes()
+                                if (minutes <= 0L) continue
+                                val wakeDayKey = session.endTime.atZone(zone).toLocalDate().format(isoDateFormatter)
+                                sleepMinutesByDate[wakeDayKey] =
+                                    (sleepMinutesByDate[wakeDayKey] ?: 0L) + minutes
+                            }
+                            pageToken = response.pageToken
+                        } while (pageToken != null)
+                    }
+                }
+
+                val allDates = (stepsByDate.keys + sleepMinutesByDate.keys).sorted()
+                val days = allDates.map { date ->
+                    mapOf(
+                        "date" to date,
+                        "steps" to (stepsByDate[date] ?: 0L),
+                        "sleepMinutes" to (sleepMinutesByDate[date] ?: 0L),
+                    )
+                }
+
+                result.success(mapOf("days" to days))
+            } catch (e: Exception) {
+                result.error("HEALTH_CONNECT_READ_ERROR", e.message, null)
+            }
+        }
+    }
+
+    private fun handleSyncMeasurements(
+        items: List<Map<String, Any?>>,
+        result: MethodChannel.Result,
+    ) {
+        val sdkStatus = HealthConnectClient.getSdkStatus(this)
+        if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
+            result.error("HEALTH_CONNECT_UNAVAILABLE", "Health Connect is not available on this device", null)
+            return
+        }
+
+        activityScope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(this@MainActivity)
+                val granted = withContext(Dispatchers.IO) {
+                    client.permissionController.getGrantedPermissions()
+                }
+                val canWeight = granted.contains(HealthPermission.getWritePermission(WeightRecord::class))
+                if (!canWeight) {
+                    result.error("PERMISSION_DENIED", "Weight write permission is not granted in Health Connect", null)
+                    return@launch
+                }
+                val canFat = granted.contains(HealthPermission.getWritePermission(BodyFatRecord::class))
+                val canLean = granted.contains(HealthPermission.getWritePermission(LeanBodyMassRecord::class))
+                val canBone = granted.contains(HealthPermission.getWritePermission(BoneMassRecord::class))
+                val canWater = granted.contains(HealthPermission.getWritePermission(BodyWaterMassRecord::class))
+                val canBmr = granted.contains(HealthPermission.getWritePermission(BasalMetabolicRateRecord::class))
+
+                val records = mutableListOf<Record>()
+                var syncedMeasurements = 0
+
+                for (item in items) {
+                    val tsMs = (item["timestampMs"] as? Number)?.toLong() ?: continue
+                    val weightKg = (item["weightKg"] as? Number)?.toDouble() ?: continue
+                    if (!weightKg.isFinite() || weightKg <= 0.0) continue
+
+                    val userId = (item["userId"] as? Number)?.toLong() ?: 0L
+                    val instant = Instant.ofEpochMilli(tsMs)
+                    val zoneOffset = ZoneId.systemDefault().rules.getOffset(instant)
+                    val device = Device(
+                        type = Device.TYPE_SCALE,
+                        manufacturer = "Xiaomi",
+                        model = (item["model"] as? String) ?: "Xiaomi Scale",
+                    )
+
+                    fun meta(suffix: String): Metadata = Metadata.autoRecorded(
+                        device = device,
+                        clientRecordId = "xiaomi_scale_${userId}_${tsMs}_$suffix",
+                        clientRecordVersion = tsMs,
+                    )
+
+                    records.add(
+                        WeightRecord(
+                            time = instant,
+                            zoneOffset = zoneOffset,
+                            weight = Mass.kilograms(weightKg),
+                            metadata = meta("weight"),
+                        ),
+                    )
+                    syncedMeasurements++
+
+                    val bodyFatPct = (item["bodyFatPct"] as? Number)?.toDouble()
+                    if (canFat && bodyFatPct != null && bodyFatPct.isFinite() && bodyFatPct > 0.0 && bodyFatPct <= 100.0) {
+                        records.add(
+                            BodyFatRecord(
+                                time = instant,
+                                zoneOffset = zoneOffset,
+                                percentage = Percentage(bodyFatPct),
+                                metadata = meta("body_fat"),
+                            ),
+                        )
+                    }
+
+                    val muscleMassKg = (item["muscleMassKg"] as? Number)?.toDouble()
+                    if (canLean && muscleMassKg != null && muscleMassKg.isFinite() && muscleMassKg > 0.0) {
+                        records.add(
+                            LeanBodyMassRecord(
+                                time = instant,
+                                zoneOffset = zoneOffset,
+                                mass = Mass.kilograms(muscleMassKg),
+                                metadata = meta("lean_mass"),
+                            ),
+                        )
+                    }
+
+                    val boneMassKg = (item["boneMassKg"] as? Number)?.toDouble()
+                    if (canBone && boneMassKg != null && boneMassKg.isFinite() && boneMassKg > 0.0) {
+                        records.add(
+                            BoneMassRecord(
+                                time = instant,
+                                zoneOffset = zoneOffset,
+                                mass = Mass.kilograms(boneMassKg),
+                                metadata = meta("bone_mass"),
+                            ),
+                        )
+                    }
+
+                    val waterPct = (item["waterPct"] as? Number)?.toDouble()
+                    if (canWater && waterPct != null && waterPct.isFinite() && waterPct > 0.0 && waterPct <= 100.0) {
+                        val waterMassKg = weightKg * (waterPct / 100.0)
+                        if (waterMassKg > 0.0) {
+                            records.add(
+                                BodyWaterMassRecord(
+                                    time = instant,
+                                    zoneOffset = zoneOffset,
+                                    mass = Mass.kilograms(waterMassKg),
+                                    metadata = meta("water_mass"),
+                                ),
+                            )
+                        }
+                    }
+
+                    val bmr = (item["bmr"] as? Number)?.toDouble()
+                    if (canBmr && bmr != null && bmr.isFinite() && bmr > 0.0) {
+                        records.add(
+                            BasalMetabolicRateRecord(
+                                time = instant,
+                                zoneOffset = zoneOffset,
+                                basalMetabolicRate = Power.kilocaloriesPerDay(bmr),
+                                metadata = meta("bmr"),
+                            ),
+                        )
+                    }
+                }
+
+                if (records.isNotEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        client.insertRecords(records)
+                    }
+                }
+
+                result.success(
+                    mapOf(
+                        "syncedMeasurements" to syncedMeasurements,
+                        "syncedRecords" to records.size,
+                    ),
+                )
+            } catch (e: Exception) {
+                result.error("HEALTH_CONNECT_SYNC_ERROR", e.message, null)
+            }
+        }
+    }
+
+    private fun openHealthConnectSettings(): Boolean {
+        return try {
+            val intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun playCompletionTone(): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return false
+
+        val streamAndVolume = when {
+            audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+                audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0 ->
+                AudioManager.STREAM_NOTIFICATION to 85
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) > 0 ->
+                AudioManager.STREAM_MUSIC to 80
+            else -> return false
+        }
+
+        mainHandler.removeCallbacks(releaseRunnable)
+        activeToneGenerator?.release()
+        activeToneGenerator = null
+
+        return try {
+            val generator = ToneGenerator(streamAndVolume.first, streamAndVolume.second)
+            val started = generator.startTone(ToneGenerator.TONE_PROP_ACK, 250)
+            if (started) {
+                activeToneGenerator = generator
+                mainHandler.postDelayed(releaseRunnable, 450L)
+            } else {
+                generator.release()
+            }
+            started
+        } catch (_: RuntimeException) {
+            activeToneGenerator?.release()
+            activeToneGenerator = null
+            false
+        }
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(releaseRunnable)
+        activeToneGenerator?.release()
+        activeToneGenerator = null
+        activityScope.cancel()
+        super.onDestroy()
+    }
+}

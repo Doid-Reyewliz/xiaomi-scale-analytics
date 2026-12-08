@@ -11,6 +11,7 @@ import '../../../core/constants/bia_constants.dart';
 import '../../../core/domain/entities/measurement.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/date_locale_utils.dart';
+import '../../health_connect/data/health_connect_service.dart';
 
 /// Exports joined raw scale measurements and calculated BIA metrics to UTF-8 CSV
 /// with a BOM header for Excel compatibility.
@@ -34,13 +35,23 @@ class CsvExporter {
     'Estimated',
   ];
 
+  static const List<String> activityHeaders = <String>[
+    ...headers,
+    'Steps',
+    'Sleep (hrs)',
+  ];
+
   /// Builds a UTF-8 BOM-prefixed CSV string from [items] formatted for [locale].
+  /// When [activityByDay] is non-empty, appends daily `Steps` and `Sleep (hrs)`
+  /// columns pulled from Health Connect.
   Future<String> buildCsvContent(
     List<MeasurementWithMetrics> items, {
     required String locale,
+    Map<String, DailyActivityData>? activityByDay,
   }) async {
     final effectiveLocale = await _resolveLocale(locale);
-    final rows = <List<dynamic>>[headers];
+    final includeActivity = activityByDay != null && activityByDay.isNotEmpty;
+    final rows = <List<dynamic>>[includeActivity ? activityHeaders : headers];
 
     for (final item in items) {
       final raw = item.raw;
@@ -56,6 +67,19 @@ class CsvExporter {
           raw.impedanceOhm! >= BiaConstants.minImpedanceOhm &&
           raw.impedanceOhm! <= BiaConstants.maxImpedanceOhm;
 
+      final List<dynamic> activityCells;
+      if (includeActivity) {
+        final day = activityByDay[HealthConnectActivitySummary.dayKey(raw.timestamp)];
+        activityCells = <dynamic>[
+          day != null && day.steps > 0 ? day.steps.toString() : '',
+          day != null && day.sleepMinutes > 0
+              ? day.sleepHours.toStringAsFixed(2)
+              : '',
+        ];
+      } else {
+        activityCells = const <dynamic>[];
+      }
+
       if (metrics == null) {
         rows.add(<dynamic>[
           timestampStr,
@@ -69,6 +93,7 @@ class CsvExporter {
           '',
           '',
           '',
+          ...activityCells,
         ]);
       } else {
         rows.add(<dynamic>[
@@ -83,6 +108,7 @@ class CsvExporter {
           metrics.boneMassKg.toStringAsFixed(2),
           metrics.bmrKcal.toStringAsFixed(0),
           hasValidImpedance ? 'false' : 'true',
+          ...activityCells,
         ]);
       }
     }
@@ -101,10 +127,15 @@ class CsvExporter {
     required DateTime start,
     required DateTime end,
     required String locale,
+    Map<String, DailyActivityData>? activityByDay,
     String? fileName,
   }) async {
     try {
-      final content = await buildCsvContent(items, locale: locale);
+      final content = await buildCsvContent(
+        items,
+        locale: locale,
+        activityByDay: activityByDay,
+      );
       final dir = await _directoryProvider();
       await dir.create(recursive: true);
 

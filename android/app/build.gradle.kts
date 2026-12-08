@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.xiaomi_scale_analytics"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -18,8 +18,8 @@ android {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.xiaomi_scale_analytics"
         // You can update the following values to match your application needs.
-        // flutter_blue_plus requires minSdk 21
-        minSdk = flutter.minSdkVersion.coerceAtLeast(21)
+        // Health Connect requires minSdk 26 (Android 8.0+)
+        minSdk = flutter.minSdkVersion.coerceAtLeast(26)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -46,4 +46,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

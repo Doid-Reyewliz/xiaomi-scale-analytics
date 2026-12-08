@@ -12,6 +12,7 @@ import '../../../core/domain/entities/stats.dart';
 import '../../../core/domain/entities/user_profile.dart';
 import '../../../core/domain/repositories/stats_aggregator.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../health_connect/data/health_connect_service.dart';
 
 /// Generates a single-page A4 PDF health dashboard with KPI cards,
 /// a vector weight/moving-average trend chart, recent measurements table,
@@ -36,6 +37,7 @@ class PdfDashboardGenerator {
     required ReportPeriod period,
     WeeklyStatData? previousWeek,
     MonthlyStatData? previousMonth,
+    HealthConnectActivitySummary? activitySummary,
     String? fileName,
   }) async {
     try {
@@ -52,7 +54,7 @@ class PdfDashboardGenerator {
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: <pw.Widget>[
                 _buildHeader(user, start, end, period),
-                pw.SizedBox(height: 12),
+                pw.SizedBox(height: 10),
                 _buildKpiSection(
                   user: user,
                   sorted: sorted,
@@ -61,11 +63,15 @@ class PdfDashboardGenerator {
                   previousWeek: previousWeek,
                   previousMonth: previousMonth,
                 ),
-                pw.SizedBox(height: 12),
-                _buildChartSection(sorted),
-                pw.SizedBox(height: 12),
-                _buildTableSection(sorted),
+                if (activitySummary != null && activitySummary.hasData) ...<pw.Widget>[
+                  pw.SizedBox(height: 8),
+                  _buildActivitySleepBanner(activitySummary),
+                ],
                 pw.SizedBox(height: 10),
+                _buildChartSection(sorted),
+                pw.SizedBox(height: 10),
+                _buildTableSection(sorted),
+                pw.SizedBox(height: 8),
                 _buildInsightsSection(sorted, user),
               ],
             );
@@ -168,6 +174,45 @@ class PdfDashboardGenerator {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _buildActivitySleepBanner(HealthConnectActivitySummary summary) {
+    final avgSteps = summary.avgStepsPerDay != null
+        ? '${summary.avgStepsPerDay!.round()} steps/day'
+        : '--';
+    final totalSteps = summary.totalSteps > 0 ? '${summary.totalSteps}' : '--';
+    final avgSleep = summary.avgSleepHours != null
+        ? '${summary.avgSleepHours!.toStringAsFixed(1)} hrs/night'
+        : '--';
+
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: pw.BoxDecoration(
+        color: PdfColors.blueGrey50,
+        borderRadius: pw.BorderRadius.circular(5),
+        border: pw.Border.all(color: PdfColors.blueGrey200, width: 0.7),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: <pw.Widget>[
+          pw.Text(
+            'Health Connect Activity & Sleep',
+            style: pw.TextStyle(
+              fontSize: 9,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.blueGrey900,
+            ),
+          ),
+          pw.Text(
+            'Avg Steps: $avgSteps  |  Total Steps: $totalSteps  |  Avg Sleep: $avgSleep',
+            style: const pw.TextStyle(
+              fontSize: 9,
+              color: PdfColors.blueGrey800,
+            ),
           ),
         ],
       ),

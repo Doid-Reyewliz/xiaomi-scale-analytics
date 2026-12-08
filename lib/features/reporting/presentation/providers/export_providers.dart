@@ -6,6 +6,7 @@ import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/domain/providers/core_providers.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../health_connect/data/health_connect_service.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
 
 /// Immutable UI state for [ExportScreen].
@@ -258,6 +259,74 @@ class ExportNotifier extends Notifier<ExportState> {
     }
   }
 
+  Future<void> syncToHealthConnect({required int userId}) async {
+    if (state.isLoading) return;
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearStatus: true,
+    );
+    try {
+      final hc = ref.read(healthConnectServiceProvider);
+      var status = await hc.getStatus();
+      if (!status.available) {
+        if (!ref.mounted || _didActiveUserChange(userId)) return;
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'Health Connect is not available on this device.',
+        );
+        return;
+      }
+      if (!status.hasAllPermissions) {
+        status = await hc.requestPermissions();
+        ref.invalidate(healthConnectStatusProvider);
+        ref.invalidate(exportPreviewProvider);
+        if (!status.canSync) {
+          if (!ref.mounted || _didActiveUserChange(userId)) return;
+          state = state.copyWith(
+            isLoading: false,
+            errorMessage:
+                'Grant Health Connect permissions to sync measurements, steps & sleep.',
+          );
+          return;
+        }
+      }
+
+      final items = await ref
+          .read(measurementRepositoryProvider)
+          .getInRange(userId, state.start, state.end);
+      if (items.isEmpty) {
+        if (!ref.mounted || _didActiveUserChange(userId)) return;
+        state = state.copyWith(
+          isLoading: false,
+          statusMessage: 'No measurements in the selected range to sync.',
+        );
+        return;
+      }
+
+      final syncResult = await hc.syncMeasurements(items);
+      ref.invalidate(healthConnectStatusProvider);
+      if (!ref.mounted || _didActiveUserChange(userId)) return;
+      state = state.copyWith(
+        isLoading: false,
+        statusMessage:
+            'Synced ${syncResult.syncedMeasurements} measurement(s) '
+            '(${syncResult.syncedRecords} Health Connect records)',
+      );
+    } catch (e) {
+      if (!ref.mounted || _didActiveUserChange(userId)) return;
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: _formatError(e),
+      );
+    }
+  }
+
+  Future<void> openHealthConnectSettings() async {
+    await ref.read(healthConnectServiceProvider).openSettings();
+    ref.invalidate(healthConnectStatusProvider);
+  }
+
   bool _didActiveUserChange(int expectedUserId) {
     final currentUserId = ref.read(activeUserProvider).asData?.value?.id;
     return currentUserId != null && currentUserId != expectedUserId;
@@ -272,6 +341,33 @@ class ExportNotifier extends Notifier<ExportState> {
   }
 }
 
+final healthConnectStatusProvider = FutureProvider<HealthConnectStatus>((ref) {
+  return ref.watch(healthConnectServiceProvider).getStatus();
+});
+
+/// Background catch-up sync on app launch / profile switch: re-uploads the last
+/// 30 days to Health Connect when permission is granted. Idempotent thanks to
+/// deterministic `clientRecordId`s, so it never creates duplicates.
+final healthConnectAutoSyncProvider = FutureProvider<int>((ref) async {
+  final userId =
+      ref.watch(activeUserProvider.select((a) => a.asData?.value?.id));
+  if (userId == null) return 0;
+  try {
+    final hc = ref.read(healthConnectServiceProvider);
+    final status = await hc.getStatus();
+    if (!status.canSync) return 0;
+    final now = DateTime.now().toUtc();
+    final items = await ref
+        .read(measurementRepositoryProvider)
+        .getInRange(userId, now.subtract(const Duration(days: 30)), now);
+    if (items.isEmpty) return 0;
+    final result = await hc.syncMeasurements(items);
+    return result.syncedMeasurements;
+  } catch (_) {
+    return 0;
+  }
+});
+
 final exportProvider =
     NotifierProvider<ExportNotifier, ExportState>(ExportNotifier.new);
 
@@ -280,10 +376,14 @@ class ExportPreviewSummary {
   const ExportPreviewSummary({
     required this.measurementCount,
     this.avgWeightKg,
+    this.avgStepsPerDay,
+    this.avgSleepHours,
   });
 
   final int measurementCount;
   final double? avgWeightKg;
+  final double? avgStepsPerDay;
+  final double? avgSleepHours;
 }
 
 final exportPreviewProvider = FutureProvider<ExportPreviewSummary>((ref) async {
@@ -300,8 +400,25 @@ final exportPreviewProvider = FutureProvider<ExportPreviewSummary>((ref) async {
       .watch(measurementRepositoryProvider)
       .getInRange(user.id!, start, end);
 
+  double? avgSteps;
+  double? avgSleep;
+  try {
+    final hc = ref.watch(healthConnectServiceProvider);
+    final activity = await hc.readActivitySummary(start: start, end: end);
+    if (activity.hasData) {
+      avgSteps = activity.avgStepsPerDay;
+      avgSleep = activity.avgSleepHours;
+    }
+  } catch (_) {
+    // Health Connect activity read is best-effort.
+  }
+
   if (items.isEmpty) {
-    return const ExportPreviewSummary(measurementCount: 0);
+    return ExportPreviewSummary(
+      measurementCount: 0,
+      avgStepsPerDay: avgSteps,
+      avgSleepHours: avgSleep,
+    );
   }
 
   final total = items.fold<double>(
@@ -311,5 +428,7 @@ final exportPreviewProvider = FutureProvider<ExportPreviewSummary>((ref) async {
   return ExportPreviewSummary(
     measurementCount: items.length,
     avgWeightKg: total / items.length,
+    avgStepsPerDay: avgSteps,
+    avgSleepHours: avgSleep,
   );
 });

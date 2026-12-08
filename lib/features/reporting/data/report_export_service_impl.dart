@@ -7,6 +7,7 @@ import '../../../core/domain/repositories/report_export_service.dart';
 import '../../../core/domain/repositories/stats_aggregator.dart';
 import '../../../core/domain/repositories/user_repository.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../health_connect/data/health_connect_service.dart';
 import 'csv_exporter.dart';
 import 'pdf_dashboard_generator.dart';
 import 'share_service.dart';
@@ -21,6 +22,7 @@ class ReportExportServiceImpl implements ReportExportService {
     CsvExporter? csvExporter,
     PdfDashboardGenerator? pdfDashboardGenerator,
     ShareService? shareService,
+    this._healthConnectService,
   }) : _csvExporter = csvExporter ?? CsvExporter(),
        _pdfDashboardGenerator =
            pdfDashboardGenerator ??
@@ -36,6 +38,21 @@ class ReportExportServiceImpl implements ReportExportService {
   final CsvExporter _csvExporter;
   final PdfDashboardGenerator _pdfDashboardGenerator;
   final ShareService _shareService;
+  final HealthConnectService? _healthConnectService;
+
+  Future<HealthConnectActivitySummary?> _readActivityBestEffort(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final hc = _healthConnectService;
+    if (hc == null) return null;
+    try {
+      final summary = await hc.readActivitySummary(start: start, end: end);
+      return summary.hasData ? summary : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<File> exportCsv({
@@ -52,12 +69,14 @@ class ReportExportServiceImpl implements ReportExportService {
 
     try {
       final items = await _measurementRepository.getInRange(userId, start, end);
+      final activity = await _readActivityBestEffort(start, end);
       return await _csvExporter.exportToFile(
         items: items,
         userId: userId,
         start: start,
         end: end,
         locale: locale,
+        activityByDay: activity?.byDay,
       );
     } on ExportException {
       rethrow;
@@ -118,6 +137,7 @@ class ReportExportServiceImpl implements ReportExportService {
         }
       }
 
+      final activity = await _readActivityBestEffort(start, end);
       return await _pdfDashboardGenerator.generateDashboard(
         user: user,
         items: items,
@@ -126,6 +146,7 @@ class ReportExportServiceImpl implements ReportExportService {
         period: period,
         previousWeek: previousWeek,
         previousMonth: previousMonth,
+        activitySummary: activity,
       );
     } on ExportException {
       rethrow;
