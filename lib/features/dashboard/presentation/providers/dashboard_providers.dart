@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/entities/measurement.dart';
 import '../../../../core/domain/providers/core_providers.dart';
+import '../../../health_connect/data/health_connect_service.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
 
 /// Streams the most recent measurement + calculated metrics for the active user.
@@ -36,4 +37,23 @@ final sevenDayDeltaProvider = FutureProvider<double?>((ref) async {
   final sorted = List<MeasurementWithMetrics>.from(items)
     ..sort((a, b) => a.raw.timestamp.compareTo(b.raw.timestamp));
   return sorted.last.raw.weightKg - sorted.first.raw.weightKg;
+});
+
+/// Fetches today's steps and sleep duration from Health Connect (best-effort).
+final todayActivityProvider = FutureProvider<DailyActivityData?>((ref) async {
+  try {
+    final now = DateTime.now();
+    final startOfDay = DateTime(now.year, now.month, now.day);
+    final summary = await ref
+        .watch(healthConnectServiceProvider)
+        .readActivitySummary(start: startOfDay, end: now);
+    final key = HealthConnectActivitySummary.dayKey(now);
+    final today = summary.byDay[key];
+    if (today != null && (today.steps > 0 || today.sleepMinutes > 0)) {
+      return today;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
 });

@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/domain/entities/app_settings.dart';
 import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/domain/entities/measurement.dart';
 import '../../../../core/domain/entities/stats.dart';
+import '../../../../core/domain/providers/core_providers.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../providers/analytics_providers.dart';
 
 /// Screen 3: Weekly & Monthly analytics with fl_chart trends and summaries.
@@ -17,12 +20,15 @@ class AnalyticsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final settings =
+        ref.watch(appSettingsProvider).asData?.value ?? AppSettingsData.defaults;
     final period = ref.watch(analyticsPeriodProvider);
     final analyticsAsync = ref.watch(analyticsDataProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Analytics'),
+        title: Text(l10n.navAnalytics),
       ),
       body: analyticsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -35,41 +41,46 @@ class AnalyticsScreen extends ConsumerWidget {
         data: (data) {
           if (data == null) {
             return _EmptyAnalyticsView(
-              title: 'No Active Profile',
+              title: l10n.noActiveProfile,
               message: 'Create a profile to view weekly and monthly analytics.',
-              actionLabel: 'Go to Profile',
+              actionLabel: l10n.goToProfile,
               onAction: () => context.go('/profile'),
             );
           }
 
           if (data.items.isEmpty) {
             return _EmptyAnalyticsView(
-              title: 'No Measurements Yet',
+              title: l10n.noMeasurementsYet,
               message:
                   'Record at least one weigh-in to unlock weight trends and body composition charts.',
-              actionLabel: 'Start Live Capture',
+              actionLabel: l10n.startLiveCapture,
               onAction: () => context.go('/live-capture'),
             );
           }
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.paddingOf(context).bottom + 28,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Center(
                   child: SegmentedButton<ReportPeriod>(
                     key: const ValueKey<String>('analytics_period_toggle'),
-                    segments: const <ButtonSegment<ReportPeriod>>[
+                    segments: <ButtonSegment<ReportPeriod>>[
                       ButtonSegment<ReportPeriod>(
                         value: ReportPeriod.weekly,
-                        label: Text('Weekly'),
-                        icon: Icon(Icons.calendar_view_week),
+                        label: Text(l10n.weekly),
+                        icon: const Icon(Icons.calendar_view_week),
                       ),
                       ButtonSegment<ReportPeriod>(
                         value: ReportPeriod.monthly,
-                        label: Text('Monthly'),
-                        icon: Icon(Icons.calendar_month),
+                        label: Text(l10n.monthly),
+                        icon: const Icon(Icons.calendar_month),
                       ),
                     ],
                     selected: <ReportPeriod>{period},
@@ -86,15 +97,19 @@ class AnalyticsScreen extends ConsumerWidget {
                 _WeightTrendChartCard(
                   movingAverage: data.movingAverage,
                   period: period,
+                  settings: settings,
                 ),
                 const SizedBox(height: 16),
-                _CompositionChartCard(items: data.items),
+                _CompositionChartCard(items: data.items, settings: settings),
                 const SizedBox(height: 16),
                 if (period == ReportPeriod.weekly && data.weeklyStat != null)
-                  _WeeklySummaryCard(stat: data.weeklyStat!)
+                  _WeeklySummaryCard(stat: data.weeklyStat!, settings: settings)
                 else if (period == ReportPeriod.monthly &&
                     data.monthlyStat != null)
-                  _MonthlySummaryCard(stat: data.monthlyStat!),
+                  _MonthlySummaryCard(
+                    stat: data.monthlyStat!,
+                    settings: settings,
+                  ),
                 if (data.insights.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 16),
                   _InsightsCard(insights: data.insights),
@@ -161,10 +176,12 @@ class _WeightTrendChartCard extends StatelessWidget {
   const _WeightTrendChartCard({
     required this.movingAverage,
     required this.period,
+    required this.settings,
   });
 
   final List<MovingAveragePoint> movingAverage;
   final ReportPeriod period;
+  final AppSettingsData settings;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +189,8 @@ class _WeightTrendChartCard extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final l10n = AppLocalizations.of(context);
+    final unit = settings.weightUnitLabel;
     final colorScheme = Theme.of(context).colorScheme;
     final rawSpots = <FlSpot>[];
     final avgSpots = <FlSpot>[];
@@ -180,10 +199,12 @@ class _WeightTrendChartCard extends StatelessWidget {
 
     for (var i = 0; i < movingAverage.length; i++) {
       final pt = movingAverage[i];
-      rawSpots.add(FlSpot(i.toDouble(), pt.rawWeightKg));
-      avgSpots.add(FlSpot(i.toDouble(), pt.movingAvgKg));
-      minY = math.min(minY, math.min(pt.rawWeightKg, pt.movingAvgKg));
-      maxY = math.max(maxY, math.max(pt.rawWeightKg, pt.movingAvgKg));
+      final rawW = settings.displayWeight(pt.rawWeightKg);
+      final avgW = settings.displayWeight(pt.movingAvgKg);
+      rawSpots.add(FlSpot(i.toDouble(), rawW));
+      avgSpots.add(FlSpot(i.toDouble(), avgW));
+      minY = math.min(minY, math.min(rawW, avgW));
+      maxY = math.max(maxY, math.max(rawW, avgW));
     }
 
     final bounds = _safeYBounds(minY, maxY);
@@ -199,18 +220,21 @@ class _WeightTrendChartCard extends StatelessWidget {
           children: <Widget>[
             Text(
               period == ReportPeriod.weekly
-                  ? 'Weight & 7-Day Moving Average'
-                  : 'Weight & 30-Day Moving Average',
+                  ? l10n.weightChartWeekly
+                  : l10n.weightChartMonthly,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 16,
               children: <Widget>[
-                _LegendDot(color: colorScheme.primary, label: 'Weight (kg)'),
+                _LegendDot(
+                  color: colorScheme.primary,
+                  label: '${l10n.legendWeight} ($unit)',
+                ),
                 _LegendDot(
                   color: colorScheme.tertiary,
-                  label: 'Moving Avg (kg)',
+                  label: '${l10n.legendMovingAvg} ($unit)',
                 ),
               ],
             ),
@@ -223,22 +247,45 @@ class _WeightTrendChartCard extends StatelessWidget {
                   maxX: maxX,
                   minY: bounds.$1,
                   maxY: bounds.$2,
-                  gridData: const FlGridData(show: true),
+                  gridData: FlGridData(
+                    show: true,
+                    getDrawingHorizontalLine: (_) => FlLine(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+                      strokeWidth: 1,
+                      dashArray: const <int>[4, 4],
+                    ),
+                    getDrawingVerticalLine: (_) => FlLine(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                      strokeWidth: 1,
+                      dashArray: const <int>[4, 4],
+                    ),
+                  ),
                   borderData: FlBorderData(show: false),
-                  titlesData: const FlTitlesData(
-                    topTitles: AxisTitles(
+                  lineTouchData: _buildChartTouchData(
+                    context: context,
+                    seriesLabels: <({String label, String unit})>[
+                      (label: l10n.legendWeight, unit: ' $unit'),
+                      (label: l10n.legendMovingAvg, unit: ' $unit'),
+                    ],
+                  ),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false),
                     ),
-                    rightTitles: AxisTitles(
+                    rightTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false),
                     ),
-                    bottomTitles: AxisTitles(
+                    bottomTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false),
                     ),
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 44,
+                        reservedSize: 52,
+                        minIncluded: false,
+                        maxIncluded: false,
+                        getTitlesWidget: (value, meta) =>
+                            _buildLeftAxisTitle(context, meta),
                       ),
                     ),
                   ),
@@ -270,12 +317,15 @@ class _WeightTrendChartCard extends StatelessWidget {
 }
 
 class _CompositionChartCard extends StatelessWidget {
-  const _CompositionChartCard({required this.items});
+  const _CompositionChartCard({required this.items, required this.settings});
 
   final List<MeasurementWithMetrics> items;
+  final AppSettingsData settings;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final unit = settings.weightUnitLabel;
     final withMetrics = items
         .where((item) => item.metrics != null)
         .toList(growable: false);
@@ -296,12 +346,16 @@ class _CompositionChartCard extends StatelessWidget {
 
     for (var i = 0; i < withMetrics.length; i++) {
       final metrics = withMetrics[i].metrics!;
+      final muscle = settings.displayWeight(metrics.muscleMassKg);
       fatSpots.add(FlSpot(i.toDouble(), metrics.bodyFatPct));
-      muscleSpots.add(FlSpot(i.toDouble(), metrics.muscleMassKg));
-      minY = math.min(minY, math.min(metrics.bodyFatPct, metrics.muscleMassKg));
-      maxY = math.max(maxY, math.max(metrics.bodyFatPct, metrics.muscleMassKg));
+      muscleSpots.add(FlSpot(i.toDouble(), muscle));
+      minY = math.min(minY, math.min(metrics.bodyFatPct, muscle));
+      maxY = math.max(maxY, math.max(metrics.bodyFatPct, muscle));
     }
 
+    final colorScheme = Theme.of(context).colorScheme;
+    final fatColor = colorScheme.tertiary;
+    final muscleColor = colorScheme.primary;
     final bounds = _safeYBounds(minY, maxY);
     final maxX =
         withMetrics.length <= 1 ? 1.0 : (withMetrics.length - 1).toDouble();
@@ -313,15 +367,18 @@ class _CompositionChartCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Body Fat % vs Muscle Mass (kg)',
+              '${l10n.compositionChartTitle} ($unit)',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            const Wrap(
+            Wrap(
               spacing: 16,
               children: <Widget>[
-                _LegendDot(color: Colors.deepOrange, label: 'Body Fat %'),
-                _LegendDot(color: Colors.teal, label: 'Muscle Mass (kg)'),
+                _LegendDot(color: fatColor, label: l10n.legendBodyFat),
+                _LegendDot(
+                  color: muscleColor,
+                  label: '${l10n.legendMuscleMass} ($unit)',
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -333,22 +390,45 @@ class _CompositionChartCard extends StatelessWidget {
                   maxX: maxX,
                   minY: bounds.$1,
                   maxY: bounds.$2,
-                  gridData: const FlGridData(show: true),
+                  gridData: FlGridData(
+                    show: true,
+                    getDrawingHorizontalLine: (_) => FlLine(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+                      strokeWidth: 1,
+                      dashArray: const <int>[4, 4],
+                    ),
+                    getDrawingVerticalLine: (_) => FlLine(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                      strokeWidth: 1,
+                      dashArray: const <int>[4, 4],
+                    ),
+                  ),
                   borderData: FlBorderData(show: false),
-                  titlesData: const FlTitlesData(
-                    topTitles: AxisTitles(
+                  lineTouchData: _buildChartTouchData(
+                    context: context,
+                    seriesLabels: <({String label, String unit})>[
+                      (label: l10n.isRu ? 'Жир' : 'Body Fat', unit: '%'),
+                      (label: l10n.legendMuscleMass, unit: ' $unit'),
+                    ],
+                  ),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false),
                     ),
-                    rightTitles: AxisTitles(
+                    rightTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false),
                     ),
-                    bottomTitles: AxisTitles(
+                    bottomTitles: const AxisTitles(
                       sideTitles: SideTitles(showTitles: false),
                     ),
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 44,
+                        reservedSize: 52,
+                        minIncluded: false,
+                        maxIncluded: false,
+                        getTitlesWidget: (value, meta) =>
+                            _buildLeftAxisTitle(context, meta),
                       ),
                     ),
                   ),
@@ -356,14 +436,14 @@ class _CompositionChartCard extends StatelessWidget {
                     LineChartBarData(
                       spots: fatSpots,
                       isCurved: fatSpots.length > 2,
-                      color: Colors.deepOrange,
+                      color: fatColor,
                       barWidth: 2.5,
                       dotData: FlDotData(show: fatSpots.length <= 10),
                     ),
                     LineChartBarData(
                       spots: muscleSpots,
                       isCurved: muscleSpots.length > 2,
-                      color: Colors.teal,
+                      color: muscleColor,
                       barWidth: 2.5,
                       dotData: FlDotData(show: muscleSpots.length <= 10),
                     ),
@@ -379,16 +459,21 @@ class _CompositionChartCard extends StatelessWidget {
 }
 
 class _WeeklySummaryCard extends StatelessWidget {
-  const _WeeklySummaryCard({required this.stat});
+  const _WeeklySummaryCard({required this.stat, required this.settings});
 
   final WeeklyStatData stat;
+  final AppSettingsData settings;
 
   @override
   Widget build(BuildContext context) {
-    final delta = stat.deltaFromPrevWeekKg;
+    final l10n = AppLocalizations.of(context);
+    final unit = settings.weightUnitLabel;
+    final delta = stat.deltaFromPrevWeekKg == null
+        ? null
+        : settings.displayWeight(stat.deltaFromPrevWeekKg!);
     final deltaText = delta == null
         ? '--'
-        : '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg';
+        : '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)} $unit';
 
     return Card(
       child: Padding(
@@ -397,7 +482,7 @@ class _WeeklySummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Weekly Summary',
+              l10n.weeklySummary,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -406,20 +491,20 @@ class _WeeklySummaryCard extends StatelessWidget {
               runSpacing: 12,
               children: <Widget>[
                 _StatItem(
-                  label: 'Average',
-                  value: '${stat.avgWeightKg.toStringAsFixed(1)} kg',
+                  label: l10n.avgLabel,
+                  value: settings.formatWeight(stat.avgWeightKg),
                 ),
                 _StatItem(
-                  label: 'Min / Max',
+                  label: l10n.minMaxLabel,
                   value:
-                      '${stat.minWeightKg.toStringAsFixed(1)} / ${stat.maxWeightKg.toStringAsFixed(1)} kg',
+                      '${settings.displayWeight(stat.minWeightKg).toStringAsFixed(1)} / ${settings.displayWeight(stat.maxWeightKg).toStringAsFixed(1)} $unit',
                 ),
                 _StatItem(
-                  label: 'vs Last Week',
+                  label: l10n.vsLastWeek,
                   value: deltaText,
                 ),
                 _StatItem(
-                  label: 'Measurements',
+                  label: l10n.measurementsLabel,
                   value: '${stat.measurementCount}',
                 ),
               ],
@@ -432,14 +517,21 @@ class _WeeklySummaryCard extends StatelessWidget {
 }
 
 class _MonthlySummaryCard extends StatelessWidget {
-  const _MonthlySummaryCard({required this.stat});
+  const _MonthlySummaryCard({required this.stat, required this.settings});
 
   final MonthlyStatData stat;
+  final AppSettingsData settings;
 
   @override
   Widget build(BuildContext context) {
-    final fatChange = stat.fatChangeKg;
-    final muscleChange = stat.muscleChangeKg;
+    final l10n = AppLocalizations.of(context);
+    final unit = settings.weightUnitLabel;
+    final fatChange = stat.fatChangeKg == null
+        ? null
+        : settings.displayWeight(stat.fatChangeKg!);
+    final muscleChange = stat.muscleChangeKg == null
+        ? null
+        : settings.displayWeight(stat.muscleChangeKg!);
     final goalPct = stat.goalAchievementPct;
 
     return Card(
@@ -449,7 +541,7 @@ class _MonthlySummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Monthly Summary (30-Day Dynamics)',
+              l10n.monthlySummary,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -458,20 +550,20 @@ class _MonthlySummaryCard extends StatelessWidget {
               runSpacing: 12,
               children: <Widget>[
                 _StatItem(
-                  label: 'Average',
-                  value: '${stat.avgWeightKg.toStringAsFixed(1)} kg',
+                  label: l10n.avgLabel,
+                  value: settings.formatWeight(stat.avgWeightKg),
                 ),
                 _StatItem(
                   label: 'Fat Change',
                   value: fatChange == null
                       ? '--'
-                      : '${fatChange >= 0 ? '+' : ''}${fatChange.toStringAsFixed(2)} kg',
+                      : '${fatChange >= 0 ? '+' : ''}${fatChange.toStringAsFixed(2)} $unit',
                 ),
                 _StatItem(
                   label: 'Muscle Change',
                   value: muscleChange == null
                       ? '--'
-                      : '${muscleChange >= 0 ? '+' : ''}${muscleChange.toStringAsFixed(2)} kg',
+                      : '${muscleChange >= 0 ? '+' : ''}${muscleChange.toStringAsFixed(2)} $unit',
                 ),
                 _StatItem(
                   label: 'Goal Achievement',
@@ -495,6 +587,7 @@ class _InsightsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -502,7 +595,7 @@ class _InsightsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Trend Insights',
+              l10n.insightsTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -589,4 +682,54 @@ class _LegendDot extends StatelessWidget {
   }
   final pad = span * 0.1;
   return (minY - pad, maxY + pad);
+}
+
+Widget _buildLeftAxisTitle(BuildContext context, TitleMeta meta) {
+  return SideTitleWidget(
+    meta: meta,
+    space: 6,
+    child: Text(
+      meta.formattedValue,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.visible,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+    ),
+  );
+}
+
+LineTouchData _buildChartTouchData({
+  required BuildContext context,
+  required List<({String label, String unit})> seriesLabels,
+}) {
+  final colorScheme = Theme.of(context).colorScheme;
+  return LineTouchData(
+    handleBuiltInTouches: true,
+    touchTooltipData: LineTouchTooltipData(
+      getTooltipColor: (_) => colorScheme.inverseSurface,
+      tooltipBorderRadius: BorderRadius.circular(14),
+      tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      fitInsideHorizontally: true,
+      fitInsideVertically: true,
+      getTooltipItems: (touchedSpots) {
+        return touchedSpots.map((spot) {
+          final info = spot.barIndex >= 0 && spot.barIndex < seriesLabels.length
+              ? seriesLabels[spot.barIndex]
+              : (label: 'Value', unit: '');
+          final rounded = spot.y.toStringAsFixed(1);
+          return LineTooltipItem(
+            '● ${info.label}: $rounded${info.unit}',
+            TextStyle(
+              color: colorScheme.onInverseSurface,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          );
+        }).toList(growable: false);
+      },
+    ),
+  );
 }

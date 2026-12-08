@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/entities/user_profile.dart';
@@ -8,13 +10,28 @@ final usersStreamProvider = StreamProvider<List<UserProfile>>((ref) {
   return ref.watch(userRepositoryProvider).watchUsers();
 });
 
-/// Holds the currently selected user ID, or `null` to default to the first user.
+/// Holds the currently selected user ID and persists it to [AppSettingsRepository]
+/// so the active profile survives app restarts.
 class SelectedUserIdNotifier extends Notifier<int?> {
   @override
-  int? build() => null;
+  int? build() {
+    final persisted = ref.watch(
+      appSettingsProvider.select((async) => async.asData?.value.selectedUserId),
+    );
+    return persisted;
+  }
 
   void selectUser(int? userId) {
     state = userId;
+    unawaited(
+      Future<void>(() async {
+        try {
+          await ref.read(appSettingsRepositoryProvider).setSelectedUserId(userId);
+        } catch (_) {
+          // Ignore persistence errors in headless unit tests without DB override.
+        }
+      }),
+    );
   }
 }
 

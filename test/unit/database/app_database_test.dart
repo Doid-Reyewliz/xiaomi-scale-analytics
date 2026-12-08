@@ -268,7 +268,127 @@ void main() {
       final userVersionRow = await upgradedDb
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersionRow.read<int>('user_version'), 2);
+      expect(userVersionRow.read<int>('user_version'), 4);
+    });
+
+    test('migrates v2 SQLite fixture to v3 preserving users/measurements and adding scale_configs', () async {
+      final tempDir = await Directory.systemTemp.createTemp('drift_mig_v2_v3_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+      final dbFile = File(p.join(tempDir.path, 'v2_fixture.sqlite'));
+
+      final rawDb = sql.sqlite3.open(dbFile.path);
+      try {
+        rawDb.execute('''
+          PRAGMA foreign_keys = ON;
+          CREATE TABLE users (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            gender TEXT NOT NULL,
+            birthdate INTEGER NOT NULL,
+            height_cm REAL NOT NULL,
+            target_weight_kg REAL NOT NULL
+          );
+          CREATE TABLE raw_measurements (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            timestamp INTEGER NOT NULL,
+            weight_kg REAL NOT NULL,
+            impedance_ohm INTEGER NULL,
+            raw_hex TEXT NOT NULL
+          );
+          CREATE TABLE calculated_metrics (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            measurement_id INTEGER NOT NULL UNIQUE REFERENCES raw_measurements(id) ON DELETE CASCADE,
+            bmi REAL NOT NULL,
+            body_fat_pct REAL NOT NULL,
+            muscle_mass_kg REAL NOT NULL,
+            water_pct REAL NOT NULL,
+            visceral_fat REAL NOT NULL,
+            bone_mass_kg REAL NOT NULL,
+            bmr_kcal REAL NOT NULL
+          );
+          CREATE TABLE weekly_stats (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            period_start INTEGER NOT NULL,
+            avg_weight_kg REAL NOT NULL,
+            min_weight_kg REAL NOT NULL,
+            max_weight_kg REAL NOT NULL,
+            median_weight_kg REAL NOT NULL,
+            delta_from_prev_week_kg REAL NULL,
+            avg_body_fat_pct REAL NULL,
+            avg_muscle_mass_kg REAL NULL,
+            measurement_count INTEGER NOT NULL,
+            UNIQUE (user_id, period_start)
+          );
+          CREATE TABLE monthly_stats (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            period_start INTEGER NOT NULL,
+            avg_weight_kg REAL NOT NULL,
+            min_weight_kg REAL NOT NULL,
+            max_weight_kg REAL NOT NULL,
+            median_weight_kg REAL NOT NULL,
+            delta_from_prev_month_kg REAL NULL,
+            fat_change_kg REAL NULL,
+            muscle_change_kg REAL NULL,
+            goal_achievement_pct REAL NULL,
+            measurement_count INTEGER NOT NULL,
+            UNIQUE (user_id, period_start)
+          );
+          INSERT INTO users (id, name, gender, birthdate, height_cm, target_weight_kg)
+          VALUES (1, 'Fara', 'male', 788918400, 173.0, 63.0);
+          INSERT INTO raw_measurements (id, user_id, timestamp, weight_kg, impedance_ohm, raw_hex)
+          VALUES (1, 1, 1700000000, 69.9, 543, 'AABBCC');
+          INSERT INTO calculated_metrics (id, measurement_id, bmi, body_fat_pct, muscle_mass_kg, water_pct, visceral_fat, bone_mass_kg, bmr_kcal)
+          VALUES (1, 1, 23.4, 18.0, 54.0, 58.0, 7.0, 2.9, 1650.0);
+          PRAGMA user_version = 2;
+        ''');
+      } finally {
+        rawDb.close();
+      }
+
+      final upgradedDb = AppDatabase(NativeDatabase(dbFile));
+      addTearDown(() async => upgradedDb.close());
+
+      final preservedUser = await upgradedDb.select(upgradedDb.users).getSingle();
+      expect(preservedUser.name, 'Fara');
+      expect(preservedUser.heightCm, 173.0);
+      expect(preservedUser.targetWeightKg, 63.0);
+
+      final preservedRaw = await upgradedDb.select(upgradedDb.rawMeasurements).getSingle();
+      expect(preservedRaw.weightKg, 69.9);
+      expect(preservedRaw.impedanceOhm, 543);
+
+      final preservedMetrics = await upgradedDb.select(upgradedDb.calculatedMetrics).getSingle();
+      expect(preservedMetrics.bmi, 23.4);
+
+      final scaleTables = await upgradedDb
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'scale_configs'",
+          )
+          .get();
+      expect(scaleTables, hasLength(1));
+
+      final insertedId = await upgradedDb
+          .into(upgradedDb.scaleConfigs)
+          .insert(
+            ScaleConfigsCompanion.insert(
+              macAddress: const Value<String?>('8C:D0:B2:F6:BE:EF'),
+              bindkeyHex: '0728974d657a4b60964c1b1677f35f7c',
+              updatedAt: DateTime.utc(2026, 11, 24),
+            ),
+          );
+      expect(insertedId, greaterThan(0));
+
+      final userVersionRow = await upgradedDb
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(userVersionRow.read<int>('user_version'), 4);
     });
   });
 }

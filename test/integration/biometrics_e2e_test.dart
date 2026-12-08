@@ -157,22 +157,22 @@ void main() {
         ),
       );
 
-      // Sunday 2026-11-01 23:30:00Z -> ISO week starting Monday 2026-10-26 00:00:00Z
+      // Local Sunday 2026-11-01 23:30 -> ISO week starting Monday 2026-10-26
       await useCase.execute(
         RawMeasurementData(
           userId: userId,
-          timestamp: DateTime.utc(2026, 11, 1, 23, 30),
+          timestamp: DateTime(2026, 11, 1, 23, 30),
           weightKg: 62.0,
           impedanceOhm: 520,
           rawHex: '0226EA070B01171E0008027030',
         ),
       );
 
-      // Monday 2026-11-02 00:30:00Z -> ISO week starting Monday 2026-11-02 00:00:00Z
+      // Local Monday 2026-11-02 00:30 -> ISO week starting Monday 2026-11-02
       await useCase.execute(
         RawMeasurementData(
           userId: userId,
-          timestamp: DateTime.utc(2026, 11, 2, 0, 30),
+          timestamp: DateTime(2026, 11, 2, 0, 30),
           weightKg: 61.5,
           impedanceOhm: 515,
           rawHex: '0226EA070B02001E0003020E30',

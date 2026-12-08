@@ -356,6 +356,149 @@ class DriftMeasurementRepository implements MeasurementRepository {
     }
   }
 
+  @override
+  Future<List<MeasurementWithMetrics>> getAllForUser(int userId) async {
+    try {
+      final query =
+          _db.select(_db.rawMeasurements).join(<Join<HasResultSet, dynamic>>[
+              leftOuterJoin(
+                _db.calculatedMetrics,
+                _db.calculatedMetrics.measurementId.equalsExp(
+                  _db.rawMeasurements.id,
+                ),
+              ),
+            ])
+            ..where(_db.rawMeasurements.userId.equals(userId))
+            ..orderBy(<OrderingTerm>[
+              OrderingTerm.desc(_db.rawMeasurements.timestamp),
+              OrderingTerm.desc(_db.rawMeasurements.id),
+            ]);
+      final rows = await query.get();
+      return rows.map(_mapJoinedRow).toList();
+    } catch (e, st) {
+      throw DatabaseException(
+        'Failed to load measurement history',
+        cause: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteMeasurement(int measurementId) async {
+    try {
+      await (_db.delete(_db.rawMeasurements)
+            ..where((tbl) => tbl.id.equals(measurementId)))
+          .go();
+    } catch (e, st) {
+      throw DatabaseException(
+        'Failed to delete measurement $measurementId',
+        cause: e,
+        stackTrace: st,
+      );
+    }
+    _scheduleBackup();
+  }
+
+  @override
+  Future<void> reassignMeasurement(int measurementId, int targetUserId) async {
+    try {
+      await (_db.update(_db.rawMeasurements)
+            ..where((tbl) => tbl.id.equals(measurementId)))
+          .write(
+            RawMeasurementsCompanion(userId: Value<int>(targetUserId)),
+          );
+    } catch (e, st) {
+      throw DatabaseException(
+        'Failed to reassign measurement $measurementId to user $targetUserId',
+        cause: e,
+        stackTrace: st,
+      );
+    }
+    _scheduleBackup();
+  }
+
+  @override
+  Future<void> replaceUserCalculatedData({
+    required int userId,
+    required Map<int, CalculatedMetricsData> metricsByMeasurementId,
+    required List<WeeklyStatData> weeklyStats,
+    required List<MonthlyStatData> monthlyStats,
+  }) async {
+    try {
+      await _db.transaction(() async {
+        for (final entry in metricsByMeasurementId.entries) {
+          final m = entry.value;
+          final companion = CalculatedMetricsCompanion.insert(
+            measurementId: entry.key,
+            bmi: m.bmi,
+            bodyFatPct: m.bodyFatPct,
+            muscleMassKg: m.muscleMassKg,
+            waterPct: m.waterPct,
+            visceralFat: m.visceralFat,
+            boneMassKg: m.boneMassKg,
+            bmrKcal: m.bmrKcal,
+          );
+          await _db.into(_db.calculatedMetrics).insert(
+            companion,
+            onConflict: DoUpdate<$CalculatedMetricsTable, CalculatedMetric>(
+              (_) => companion,
+              target: <Column<Object>>[_db.calculatedMetrics.measurementId],
+            ),
+          );
+        }
+
+        await (_db.delete(_db.weeklyStats)
+              ..where((tbl) => tbl.userId.equals(userId)))
+            .go();
+        for (final stat in weeklyStats) {
+          await _db.into(_db.weeklyStats).insert(
+            WeeklyStatsCompanion.insert(
+              userId: stat.userId,
+              periodStart: stat.periodStart.toUtc(),
+              avgWeightKg: stat.avgWeightKg,
+              minWeightKg: stat.minWeightKg,
+              maxWeightKg: stat.maxWeightKg,
+              medianWeightKg: stat.medianWeightKg,
+              deltaFromPrevWeekKg: Value<double?>(stat.deltaFromPrevWeekKg),
+              avgBodyFatPct: Value<double?>(stat.avgBodyFatPct),
+              avgMuscleMassKg: Value<double?>(stat.avgMuscleMassKg),
+              measurementCount: stat.measurementCount,
+            ),
+          );
+        }
+
+        await (_db.delete(_db.monthlyStats)
+              ..where((tbl) => tbl.userId.equals(userId)))
+            .go();
+        for (final stat in monthlyStats) {
+          await _db.into(_db.monthlyStats).insert(
+            MonthlyStatsCompanion.insert(
+              userId: stat.userId,
+              periodStart: stat.periodStart.toUtc(),
+              avgWeightKg: stat.avgWeightKg,
+              minWeightKg: stat.minWeightKg,
+              maxWeightKg: stat.maxWeightKg,
+              medianWeightKg: stat.medianWeightKg,
+              deltaFromPrevMonthKg: Value<double?>(stat.deltaFromPrevMonthKg),
+              fatChangeKg: Value<double?>(stat.fatChangeKg),
+              muscleChangeKg: Value<double?>(stat.muscleChangeKg),
+              goalAchievementPct: Value<double?>(stat.goalAchievementPct),
+              measurementCount: stat.measurementCount,
+            ),
+          );
+        }
+      });
+    } catch (e, st) {
+      throw DatabaseException(
+        'Failed to replace recalculated data for user $userId',
+        cause: e,
+        stackTrace: st,
+      );
+    }
+    _scheduleBackup();
+  }
+
   MeasurementWithMetrics _mapJoinedRow(TypedResult row) {
     final raw = row.readTable(_db.rawMeasurements);
     final metrics = row.readTableOrNull(_db.calculatedMetrics);

@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/domain/entities/app_settings.dart';
 import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/domain/entities/measurement.dart';
 import '../../../../core/domain/entities/user_profile.dart';
 import '../../../../core/domain/providers/core_providers.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
 import '../providers/dashboard_providers.dart';
+import '../widgets/measurement_history_sheet.dart';
 import '../widgets/metric_gauge_card.dart';
 
 /// Screen 2: Latest weight, 7-day delta, and all 7 BIA body composition gauges.
@@ -25,10 +28,29 @@ class DashboardScreen extends ConsumerWidget {
     final users = usersAsync.asData?.value ?? const <UserProfile>[];
     final activeUser = activeUserAsync.asData?.value;
 
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dashboard'),
+        title: Text(l10n.navDashboard),
         actions: <Widget>[
+          if (activeUser != null) ...<Widget>[
+            IconButton(
+              key: const ValueKey<String>('dashboard_history_btn'),
+              tooltip: l10n.historyTitle,
+              icon: const Icon(Icons.history_rounded),
+              onPressed: () => showMeasurementHistorySheet(context, ref),
+            ),
+            IconButton(
+              key: const ValueKey<String>('dashboard_manual_add_btn'),
+              tooltip: l10n.addManualWeighIn,
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              onPressed: () => showManualWeighInDialog(
+                context,
+                ref,
+                user: activeUser,
+              ),
+            ),
+          ],
           if (users.isNotEmpty && activeUser != null)
             PopupMenuButton<int>(
               tooltip: 'Switch Profile',
@@ -211,24 +233,29 @@ class _DashboardContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final calculator = ref.watch(biometricsCalculatorProvider);
+    final settings =
+        ref.watch(appSettingsProvider).asData?.value ?? AppSettingsData.defaults;
+    final todayActivity = ref.watch(todayActivityProvider).asData?.value;
     final metrics = latest.metrics ??
         calculator.calculate(raw: latest.raw, user: user);
 
     final isWeightOnly = latest.raw.impedanceOhm == null;
-    final deltaText = delta7d == null
+    final deltaDisplay = delta7d == null ? null : settings.displayWeight(delta7d!);
+    final deltaText = deltaDisplay == null
         ? '--'
-        : '${delta7d! >= 0 ? '+' : ''}${delta7d!.toStringAsFixed(1)} kg';
+        : '${deltaDisplay >= 0 ? '+' : ''}${deltaDisplay.toStringAsFixed(1)} ${settings.weightUnitLabel}';
 
     final cards = <Widget>[
       MetricGaugeCard(
-        label: 'BMI',
+        label: l10n.metricBmi,
         valueText: metrics.bmi.toStringAsFixed(1),
         status: calculator.evaluateNorm(MetricType.bmi, metrics.bmi, user),
         normalizedProgress: (metrics.bmi - 12.0) / 28.0,
       ),
       MetricGaugeCard(
-        label: 'Body Fat',
+        label: l10n.metricBodyFat,
         valueText: '${metrics.bodyFatPct.toStringAsFixed(1)}%',
         status: calculator.evaluateNorm(
           MetricType.bodyFatPct,
@@ -238,8 +265,8 @@ class _DashboardContent extends ConsumerWidget {
         normalizedProgress: metrics.bodyFatPct / 50.0,
       ),
       MetricGaugeCard(
-        label: 'Muscle Mass',
-        valueText: '${metrics.muscleMassKg.toStringAsFixed(1)} kg',
+        label: l10n.metricMuscleMass,
+        valueText: settings.formatWeight(metrics.muscleMassKg),
         status: calculator.evaluateNorm(
           MetricType.muscleMassKg,
           metrics.muscleMassKg,
@@ -249,7 +276,7 @@ class _DashboardContent extends ConsumerWidget {
             latest.raw.weightKg > 0 ? metrics.muscleMassKg / latest.raw.weightKg : 0.5,
       ),
       MetricGaugeCard(
-        label: 'Water %',
+        label: l10n.metricWater,
         valueText: '${metrics.waterPct.toStringAsFixed(1)}%',
         status: calculator.evaluateNorm(
           MetricType.waterPct,
@@ -259,7 +286,7 @@ class _DashboardContent extends ConsumerWidget {
         normalizedProgress: metrics.waterPct / 80.0,
       ),
       MetricGaugeCard(
-        label: 'Visceral Fat',
+        label: l10n.metricVisceralFat,
         valueText: metrics.visceralFat.toStringAsFixed(0),
         status: calculator.evaluateNorm(
           MetricType.visceralFat,
@@ -269,8 +296,8 @@ class _DashboardContent extends ConsumerWidget {
         normalizedProgress: metrics.visceralFat / 30.0,
       ),
       MetricGaugeCard(
-        label: 'Bone Mass',
-        valueText: '${metrics.boneMassKg.toStringAsFixed(1)} kg',
+        label: l10n.metricBoneMass,
+        valueText: settings.formatWeight(metrics.boneMassKg),
         status: calculator.evaluateNorm(
           MetricType.boneMassKg,
           metrics.boneMassKg,
@@ -279,7 +306,7 @@ class _DashboardContent extends ConsumerWidget {
         normalizedProgress: metrics.boneMassKg / 5.0,
       ),
       MetricGaugeCard(
-        label: 'BMR',
+        label: l10n.metricBmr,
         valueText: '${metrics.bmrKcal.toStringAsFixed(0)} kcal',
         status: calculator.evaluateNorm(
           MetricType.bmrKcal,
@@ -288,19 +315,33 @@ class _DashboardContent extends ConsumerWidget {
         ),
         normalizedProgress: (metrics.bmrKcal - 800.0) / 2200.0,
       ),
+      _TodayActivityCard(
+        steps: todayActivity?.steps,
+        sleepHours: todayActivity != null && todayActivity.sleepMinutes > 0
+            ? todayActivity.sleepHours
+            : null,
+        onTap: () => context.go('/export'),
+      ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = width >= 720
-            ? 3
-            : (width >= 480 ? 2 : 1);
+        final columns = width >= 900
+            ? 4
+            : (width >= 600 ? 3 : (width >= 300 ? 2 : 1));
+        const horizontalPadding = 12.0;
+        const gap = 8.0;
         final cardWidth =
-            (width - 32 - (columns - 1) * 12) / columns;
+            (width - horizontalPadding * 2 - (columns - 1) * gap) / columns;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            10,
+            horizontalPadding,
+            MediaQuery.paddingOf(context).bottom + 20,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -309,15 +350,16 @@ class _DashboardContent extends ConsumerWidget {
                 targetWeightKg: user.targetWeightKg,
                 deltaText: deltaText,
                 isWeightOnly: isWeightOnly,
+                settings: settings,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: gap,
+                runSpacing: gap,
                 children: <Widget>[
                   for (final card in cards)
                     SizedBox(
-                      width: cardWidth > 120 ? cardWidth : width - 32,
+                      width: cardWidth > 120 ? cardWidth : width - horizontalPadding * 2,
                       child: card,
                     ),
                 ],
@@ -336,85 +378,213 @@ class _HeroWeightCard extends StatelessWidget {
     required this.targetWeightKg,
     required this.deltaText,
     required this.isWeightOnly,
+    required this.settings,
   });
 
   final double weightKg;
   final double targetWeightKg;
   final String deltaText;
   final bool isWeightOnly;
+  final AppSettingsData settings;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final diffToGoal = weightKg - targetWeightKg;
+    final diffToGoal = settings.displayWeight(weightKg - targetWeightKg);
     final diffText =
-        '${diffToGoal >= 0 ? '+' : ''}${diffToGoal.toStringAsFixed(1)} kg vs goal';
+        '${diffToGoal >= 0 ? '+' : ''}${diffToGoal.toStringAsFixed(1)} ${settings.weightUnitLabel} ${l10n.vsGoal}';
 
     return Card(
       color: colorScheme.primaryContainer.withValues(alpha: 0.45),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'Latest Weight',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${weightKg.toStringAsFixed(1)} kg',
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.latestWeight,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          settings.formatWeight(weightKg),
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      '7-Day Delta',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                    Text(
-                      deltaText,
-                      key: const ValueKey<String>('dashboard_7d_delta'),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    Text(
-                      diffText,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Text(
+                        l10n.sevenDayDelta,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                      Text(
+                        deltaText,
+                        key: const ValueKey<String>('dashboard_7d_delta'),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        diffText,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
             if (isWeightOnly) ...<Widget>[
-              const SizedBox(height: 10),
-              const Chip(
-                avatar: Icon(Icons.info_outline, size: 16),
-                label: Text('Weight-only (estimated BIA)'),
+              const SizedBox(height: 8),
+              Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.info_outline, size: 15),
+                label: Text(l10n.weightOnlyEstimated),
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayActivityCard extends StatelessWidget {
+  const _TodayActivityCard({
+    required this.steps,
+    required this.sleepHours,
+    required this.onTap,
+  });
+
+  final int? steps;
+  final double? sleepHours;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasAny = (steps ?? 0) > 0 || sleepHours != null;
+    final progress = steps != null && steps! > 0
+        ? (steps! / 10000.0).clamp(0.08, 1.0)
+        : 0.08;
+
+    final valueText = hasAny
+        ? '${steps != null && steps! > 0 ? '$steps' : '--'} · ${sleepHours != null ? '${sleepHours!.toStringAsFixed(1)}h' : '--'}'
+        : l10n.connectHcHint;
+
+    return Card(
+      key: const ValueKey<String>('dashboard_today_activity_card'),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      l10n.metricTodayActivity,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.tertiary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      l10n.todayTag,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontSize: 10,
+                            color: colorScheme.tertiary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                valueText,
+                style: (hasAny
+                        ? Theme.of(context).textTheme.titleLarge
+                        : Theme.of(context).textTheme.titleSmall)
+                    ?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: hasAny ? null : colorScheme.primary,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 7),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 4.5,
+                  backgroundColor: colorScheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    colorScheme.tertiary,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

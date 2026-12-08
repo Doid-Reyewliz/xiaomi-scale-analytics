@@ -103,5 +103,30 @@ void main() {
     await tester.tap(find.text('Sam'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Active Profile'), findsOneWidget);
+
+    // Comma decimal input normalization in Profile form
+    await tester.tap(find.text('Add Profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_name_field')),
+      'CommaUser',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_height_field')),
+      '173,5',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('profile_target_weight_field')),
+      '63,5',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('profile_save_button')));
+    await tester.pumpAndSettle();
+
+    final users = await tester.runAsync(
+      () => env.container.read(userRepositoryProvider).watchUsers().first,
+    );
+    final commaUser = users!.firstWhere((u) => u.name == 'CommaUser');
+    expect(commaUser.heightCm, closeTo(173.5, 0.01));
+    expect(commaUser.targetWeightKg, closeTo(63.5, 0.01));
   });
 }

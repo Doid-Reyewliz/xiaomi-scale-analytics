@@ -475,8 +475,12 @@ void main() {
         targetWeightKg: 58,
       );
 
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+
       final container = ProviderContainer(
         overrides: [
+          appDatabaseProvider.overrideWithValue(db),
           reportExportServiceProvider.overrideWithValue(fakeService),
           usersStreamProvider.overrideWith(
             (ref) => Stream.value([user1, user2]),

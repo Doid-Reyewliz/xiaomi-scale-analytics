@@ -47,6 +47,14 @@ void main() {
 
     expect(find.byType(LineChart), findsNWidgets(2));
     expect(find.text('Weekly Summary'), findsOneWidget);
+    final charts = tester.widgetList<LineChart>(find.byType(LineChart)).toList();
+    expect(charts, hasLength(2));
+    for (final chart in charts) {
+      final leftSideTitles = chart.data.titlesData.leftTitles.sideTitles;
+      expect(leftSideTitles.showTitles, isTrue);
+      expect(leftSideTitles.minIncluded, isFalse);
+      expect(leftSideTitles.maxIncluded, isFalse);
+    }
     expect(tester.takeException(), isNull);
 
     // Add second identical weight (flat line) and toggle to Monthly
@@ -94,6 +102,91 @@ void main() {
 
     expect(find.text('Weekly Summary'), findsOneWidget);
     expect(find.textContaining('Error loading analytics'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AnalyticsScreen formats narrow-range Y-axis labels on a single line',
+      (tester) async {
+    final env = await WidgetTestEnv.create();
+    final userId = await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+
+    final useCase = env.container.read(processMeasurementUseCaseProvider);
+    for (final (day, weight) in <(int, double)>[
+      (1, 64.9),
+      (2, 64.9),
+      (3, 64.7),
+    ]) {
+      await useCase.execute(
+        RawMeasurementData(
+          userId: userId,
+          timestamp: DateTime.utc(2026, 11, day, 8, 0),
+          weightKg: weight,
+          impedanceOhm: 495,
+          rawHex: '0226',
+        ),
+      );
+    }
+
+    await env.pumpApp(tester);
+    await tester.tap(find.text('Analytics').last);
+    await tester.pumpAndSettle();
+
+    final charts = tester.widgetList<LineChart>(find.byType(LineChart)).toList();
+    expect(charts, hasLength(2));
+    for (final chart in charts) {
+      final leftSideTitles = chart.data.titlesData.leftTitles.sideTitles;
+      expect(leftSideTitles.reservedSize, greaterThanOrEqualTo(52));
+    }
+    final sideTitles = tester.widgetList<SideTitleWidget>(
+      find.byType(SideTitleWidget),
+    );
+    expect(sideTitles, isNotEmpty);
+    for (final title in sideTitles) {
+      final text = title.child as dynamic;
+      expect(text.maxLines, 1);
+      expect(text.softWrap, isFalse);
+    }
+
+    // Verify rounded values + Legend labels in LineChart touch tooltips
+    final weightChart = charts[0].data;
+    final weightTooltipItems = weightChart
+        .lineTouchData
+        .touchTooltipData
+        .getTooltipItems(<LineBarSpot>[
+      LineBarSpot(
+        weightChart.lineBarsData[0],
+        0,
+        const FlSpot(0, 64.866666),
+      ),
+      LineBarSpot(
+        weightChart.lineBarsData[1],
+        1,
+        const FlSpot(0, 64.933333),
+      ),
+    ]);
+    expect(weightTooltipItems[0]?.text, contains('Weight: 64.9 kg'));
+    expect(weightTooltipItems[1]?.text, contains('Moving Avg: 64.9 kg'));
+
+    final compChart = charts[1].data;
+    final compTooltipItems = compChart
+        .lineTouchData
+        .touchTooltipData
+        .getTooltipItems(<LineBarSpot>[
+      LineBarSpot(
+        compChart.lineBarsData[0],
+        0,
+        const FlSpot(0, 14.6789),
+      ),
+      LineBarSpot(
+        compChart.lineBarsData[1],
+        1,
+        const FlSpot(0, 52.4444),
+      ),
+    ]);
+    expect(compTooltipItems[0]?.text, contains('Body Fat: 14.7%'));
+    expect(compTooltipItems[1]?.text, contains('Muscle Mass: 52.4 kg'));
     expect(tester.takeException(), isNull);
   });
 }

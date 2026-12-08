@@ -83,3 +83,30 @@ class MonthlyStats extends Table {
     <Column<Object>>{userId, periodStart},
   ];
 }
+
+/// Configured encrypted Xiaomi MiBeacon BLE scales (e.g. S400 / S200).
+class ScaleConfigs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get label =>
+      text().withDefault(const Constant<String>('Xiaomi Scale S400'))();
+  TextColumn get macAddress => text().nullable()();
+  TextColumn get bindkeyHex => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+/// Singleton persisted application settings table (row id = 1).
+class AppSettings extends Table {
+  IntColumn get id => integer()();
+  IntColumn get selectedUserId => integer().nullable()();
+  BoolColumn get soundEnabled =>
+      boolean().withDefault(const Constant<bool>(true))();
+  TextColumn get weightUnit =>
+      text().withDefault(const Constant<String>('kg'))();
+  TextColumn get themeMode =>
+      text().withDefault(const Constant<String>('system'))();
+  TextColumn get localeCode =>
+      text().withDefault(const Constant<String>('system'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => <Column<Object>>{id};
+}

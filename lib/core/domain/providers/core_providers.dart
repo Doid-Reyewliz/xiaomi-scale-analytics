@@ -7,16 +7,23 @@ import '../../../features/biometrics/data/xiaomi_bia_calculator.dart';
 import '../../../features/biometrics/domain/process_measurement_use_case.dart';
 import '../../../features/ble_scale/data/datasources/flutter_blue_plus_data_source.dart';
 import '../../../features/ble_scale/data/parsers/xiaomi_scale_packet_parser.dart';
+import '../../../features/ble_scale/data/repositories/drift_scale_config_repository.dart';
+import '../../../features/ble_scale/domain/scale_completion_sound_service.dart';
+import '../../../features/health_connect/data/health_connect_service.dart';
 import '../../../features/profile/data/drift_user_repository.dart';
 import '../../../features/reporting/data/report_export_service_impl.dart';
-import '../../database/app_database.dart';
+import '../../database/app_database.dart' hide ScaleConfig;
+import '../../database/drift_app_settings_repository.dart';
 import '../../database/drift_measurement_repository.dart';
 import '../../database/json_backup_service.dart';
+import '../entities/app_settings.dart';
+import '../entities/scale_config.dart';
 import '../repositories/backup_service.dart';
 import '../repositories/biometrics_calculator.dart';
 import '../repositories/ble_scale_data_source.dart';
 import '../repositories/measurement_repository.dart';
 import '../repositories/report_export_service.dart';
+import '../repositories/scale_config_repository.dart';
 import '../repositories/stats_aggregator.dart';
 import '../repositories/user_repository.dart';
 
@@ -27,13 +34,65 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
+/// Provides the [AppSettingsRepository] backed by Drift (`AppSettings` table).
+final appSettingsRepositoryProvider = Provider<AppSettingsRepository>((ref) {
+  return DriftAppSettingsRepository(ref.watch(appDatabaseProvider));
+});
+
+/// Streams persisted [AppSettingsData] (selected profile, sound, unit, theme, locale).
+final appSettingsProvider = StreamProvider<AppSettingsData>((ref) async* {
+  try {
+    yield* ref.watch(appSettingsRepositoryProvider).watchSettings();
+  } catch (_) {
+    yield AppSettingsData.defaults;
+  }
+});
+
+/// Provides the [ScaleConfigRepository] backed by Drift.
+final scaleConfigRepositoryProvider = Provider<ScaleConfigRepository>((ref) {
+  return DriftScaleConfigRepository(ref.watch(appDatabaseProvider));
+});
+
+/// Watches all configured Xiaomi MiBeacon scale bindkeys.
+final scaleConfigsProvider = StreamProvider<List<ScaleConfig>>((ref) {
+  return ref.watch(scaleConfigRepositoryProvider).watchConfigs();
+});
+
+/// Returns the most recently updated scale configuration, if any.
+final activeScaleConfigProvider = Provider<ScaleConfig?>((ref) {
+  final configs = ref.watch(scaleConfigsProvider).asData?.value;
+  if (configs == null || configs.isEmpty) return null;
+  return configs.first;
+});
+
 /// Provides the active [BleScaleDataSource] and disposes its streams on dispose.
 final bleScaleDataSourceProvider = Provider<BleScaleDataSource>((ref) {
+  final configRepo = ref.watch(scaleConfigRepositoryProvider);
   final ds = FlutterBluePlusDataSource(
     parser: const XiaomiScalePacketParser(),
+    scaleConfigsLoader: configRepo.getAllConfigs,
+  );
+  ref.listen<AsyncValue<List<ScaleConfig>>>(
+    scaleConfigsProvider,
+    (_, next) {
+      final configs = next.asData?.value;
+      if (configs != null) {
+        ds.updateScaleConfigs(configs);
+      }
+    },
+    fireImmediately: true,
   );
   ref.onDispose(() => unawaited(ds.dispose()));
   return ds;
+});
+
+/// Streams detected MAC address of an encrypted `0xFE95` scale without a valid bindkey.
+final unconfiguredScaleMacProvider = StreamProvider<String?>((ref) {
+  final ds = ref.watch(bleScaleDataSourceProvider);
+  if (ds is FlutterBluePlusDataSource) {
+    return ds.unconfiguredScaleMacs;
+  }
+  return const Stream<String?>.empty();
 });
 
 /// Provides the local JSON [BackupService].
@@ -72,6 +131,7 @@ final reportExportServiceProvider = Provider<ReportExportService>((ref) {
     measurementRepository: ref.watch(measurementRepositoryProvider),
     userRepository: ref.watch(userRepositoryProvider),
     statsAggregator: ref.watch(statsAggregatorProvider),
+    healthConnectService: ref.watch(healthConnectServiceProvider),
   );
 });
 
@@ -86,3 +146,14 @@ final processMeasurementUseCaseProvider = Provider<ProcessMeasurementUseCase>((
     statsAggregator: ref.watch(statsAggregatorProvider),
   );
 });
+
+/// Provides the [ScaleCompletionSoundService] for audible capture completion cues.
+final scaleCompletionSoundServiceProvider =
+    Provider<ScaleCompletionSoundService>(
+  (ref) => const MethodChannelScaleCompletionSoundService(),
+);
+
+/// Provides the [HealthConnectService] for syncing metrics to Android Health Connect.
+final healthConnectServiceProvider = Provider<HealthConnectService>(
+  (ref) => const MethodChannelHealthConnectService(),
+);

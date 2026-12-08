@@ -50,12 +50,13 @@ void main() {
 
       final decoded =
           jsonDecode(await exportedFile.readAsString()) as Map<String, dynamic>;
-      expect(decoded['schemaVersion'], 2);
+      expect(decoded['schemaVersion'], 4);
       expect(decoded['users'], hasLength(1));
       expect(decoded['rawMeasurements'], isEmpty);
       expect(decoded['calculatedMetrics'], isEmpty);
       expect(decoded['weeklyStats'], isEmpty);
       expect(decoded['monthlyStats'], isEmpty);
+      expect(decoded['scaleConfigs'], isEmpty);
     });
 
     test('performs full 5-table round-trip export and restore', () async {
@@ -211,6 +212,34 @@ void main() {
       expect(users, hasLength(1));
       expect(users.single.id, userId);
       expect(users.single.name, 'Intact User');
+    });
+
+    test('round-trips scaleConfigs in v3 backup while preserving v2 restore compatibility', () async {
+      await db
+          .into(db.scaleConfigs)
+          .insert(
+            ScaleConfigsCompanion.insert(
+              label: const Value<String>('Bedroom S400'),
+              macAddress: const Value<String?>('8C:D0:B2:F6:BE:EF'),
+              bindkeyHex: '0728974d657a4b60964c1b1677f35f7c',
+              updatedAt: DateTime.utc(2026, 11, 24, 12, 0),
+            ),
+          );
+
+      final backupFile = await backupService.exportJsonBackup();
+      final restoredDb = AppDatabase.inMemory();
+      addTearDown(() async => restoredDb.close());
+      await JsonBackupService(restoredDb).restoreFromJsonBackup(backupFile);
+
+      final restoredConfigs =
+          await restoredDb.select(restoredDb.scaleConfigs).get();
+      expect(restoredConfigs, hasLength(1));
+      expect(restoredConfigs.single.label, 'Bedroom S400');
+      expect(restoredConfigs.single.macAddress, '8C:D0:B2:F6:BE:EF');
+      expect(
+        restoredConfigs.single.bindkeyHex,
+        '0728974d657a4b60964c1b1677f35f7c',
+      );
     });
   });
 }

@@ -13,6 +13,8 @@ part 'app_database.g.dart';
     CalculatedMetrics,
     WeeklyStats,
     MonthlyStats,
+    ScaleConfigs,
+    AppSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -21,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.inMemory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -36,6 +38,12 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'ALTER TABLE calculated_metrics ADD COLUMN bone_mass_kg REAL NOT NULL DEFAULT 0.0',
         );
+      }
+      if (from < 3) {
+        await m.createTable(scaleConfigs);
+      }
+      if (from < 4) {
+        await m.createTable(appSettings);
       }
     },
     beforeOpen: (OpeningDetails details) async {

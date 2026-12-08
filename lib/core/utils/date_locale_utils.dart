@@ -27,13 +27,13 @@ abstract final class DateLocaleUtils {
     return age < 0 ? 0 : age;
   }
 
-  /// Formats [date] as a localized short date string.
+  /// Formats [date] as a localized short date string in local time.
   static String formatDateForLocale(DateTime date, String locale) {
-    return DateFormat.yMd(locale).format(date);
+    return DateFormat.yMd(locale).format(date.toLocal());
   }
 
-  /// Formats [date] as a localized date and time string.
+  /// Formats [date] as a localized date and time string in local time.
   static String formatDateTimeForLocale(DateTime date, String locale) {
-    return DateFormat.yMd(locale).add_Hm().format(date);
+    return DateFormat.yMd(locale).add_Hm().format(date.toLocal());
   }
 }

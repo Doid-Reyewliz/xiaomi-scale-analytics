@@ -2,10 +2,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/domain/entities/app_settings.dart';
 import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/domain/entities/user_profile.dart';
 import '../../../../core/domain/providers/core_providers.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/utils/date_locale_utils.dart';
+import '../../../analytics/presentation/providers/analytics_providers.dart';
+import '../../../ble_scale/presentation/widgets/scale_config_dialog.dart';
+import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../reporting/presentation/providers/export_providers.dart';
 import '../providers/user_providers.dart';
 
 /// User profile management and active user switcher screen.
@@ -14,14 +20,21 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final usersAsync = ref.watch(usersStreamProvider);
     final activeUserAsync = ref.watch(activeUserProvider);
     final activeUser = activeUserAsync.asData?.value;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: Text(l10n.navProfile),
         actions: <Widget>[
+          IconButton(
+            key: const ValueKey<String>('profile_scale_setup_btn'),
+            tooltip: 'Scale Setup / Bindkey',
+            icon: const Icon(Icons.vpn_key_outlined),
+            onPressed: () => showScaleConfigDialog(context, ref),
+          ),
           IconButton(
             tooltip: 'Add Profile',
             icon: const Icon(Icons.person_add_alt_1),
@@ -48,7 +61,12 @@ class ProfileScreen extends ConsumerWidget {
           }
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.paddingOf(context).bottom + 24,
+            ),
             children: <Widget>[
               if (activeUser != null) ...<Widget>[
                 _ActiveProfileBanner(
@@ -68,13 +86,13 @@ class ProfileScreen extends ConsumerWidget {
                 runSpacing: 8,
                 children: <Widget>[
                   Text(
-                    'All Profiles (${users.length})',
+                    l10n.allProfilesCount(users.length),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () => _showProfileFormDialog(context, ref),
                     icon: const Icon(Icons.add),
-                    label: const Text('Add Profile'),
+                    label: Text(l10n.addProfile),
                   ),
                 ],
               ),
@@ -97,6 +115,8 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+              const SizedBox(height: 12),
+              const _AppSettingsCard(),
             ],
           );
         },
@@ -119,6 +139,50 @@ class ProfileScreen extends ConsumerWidget {
       final savedId = await ref.read(userRepositoryProvider).upsertUser(result);
       if (!context.mounted) return;
       ref.read(selectedUserIdProvider.notifier).selectUser(savedId);
+
+      final biometricsChanged = existing != null &&
+          (existing.heightCm != result.heightCm ||
+              existing.gender != result.gender ||
+              existing.birthdate != result.birthdate);
+
+      if (biometricsChanged && context.mounted) {
+        final l10n = AppLocalizations.of(context);
+        final recalc = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l10n.recalculatePromptTitle),
+            content: Text(l10n.recalculatePromptBody),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(l10n.recalculateHistory),
+              ),
+            ],
+          ),
+        );
+        if (recalc == true && context.mounted) {
+          final count = await ref
+              .read(processMeasurementUseCaseProvider)
+              .recalculateUserHistory(savedId);
+          ref.invalidate(latestMeasurementProvider);
+          ref.invalidate(sevenDayDeltaProvider);
+          ref.invalidate(analyticsDataProvider);
+          ref.invalidate(exportPreviewProvider);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Recalculated $count measurement(s) for "${result.name}"'),
+              ),
+            );
+          }
+          return;
+        }
+      }
+
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -137,6 +201,130 @@ class ProfileScreen extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _AppSettingsCard extends ConsumerWidget {
+  const _AppSettingsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings =
+        ref.watch(appSettingsProvider).asData?.value ?? AppSettingsData.defaults;
+    final repo = ref.read(appSettingsRepositoryProvider);
+    final l10n = AppLocalizations.of(context);
+
+    return Card(
+      key: const ValueKey<String>('profile_app_settings_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              l10n.appSettings,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.themeLabel,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: 6),
+            SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: <ButtonSegment<ThemeMode>>[
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.system,
+                  label: Text(l10n.themeSystem, maxLines: 1, softWrap: false),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.light,
+                  label: Text(l10n.themeLight, maxLines: 1, softWrap: false),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.dark,
+                  label: Text(l10n.themeDark, maxLines: 1, softWrap: false),
+                ),
+              ],
+              selected: <ThemeMode>{settings.themeMode},
+              onSelectionChanged: (sel) {
+                if (sel.isNotEmpty) {
+                  repo.setThemeMode(sel.first);
+                }
+              },
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.unitsLabel,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const <ButtonSegment<String>>[
+                          ButtonSegment<String>(value: 'kg', label: Text('kg')),
+                          ButtonSegment<String>(value: 'lb', label: Text('lb')),
+                        ],
+                        selected: <String>{settings.weightUnit},
+                        onSelectionChanged: (sel) {
+                          if (sel.isNotEmpty) {
+                            repo.setWeightUnit(sel.first);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.languageLabel,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const <ButtonSegment<String>>[
+                          ButtonSegment<String>(
+                            value: 'system',
+                            label: Text('Auto'),
+                          ),
+                          ButtonSegment<String>(value: 'en', label: Text('EN')),
+                          ButtonSegment<String>(value: 'ru', label: Text('RU')),
+                        ],
+                        selected: <String>{settings.localeCode},
+                        onSelectionChanged: (sel) {
+                          if (sel.isNotEmpty) {
+                            repo.setLocaleCode(sel.first);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.completionSound),
+              value: settings.soundEnabled,
+              onChanged: repo.setSoundEnabled,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -375,8 +563,12 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
       return;
     }
     final name = _nameController.text.trim();
-    final heightCm = double.parse(_heightController.text.trim());
-    final targetWeightKg = double.parse(_targetWeightController.text.trim());
+    final heightCm = double.parse(
+      _heightController.text.trim().replaceAll(',', '.'),
+    );
+    final targetWeightKg = double.parse(
+      _targetWeightController.text.trim().replaceAll(',', '.'),
+    );
 
     final profile = UserProfile(
       id: widget.existing?.id,
@@ -417,16 +609,17 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
               ),
               const SizedBox(height: 12),
               SegmentedButton<Gender>(
+                showSelectedIcon: false,
                 segments: const <ButtonSegment<Gender>>[
                   ButtonSegment<Gender>(
                     value: Gender.male,
-                    label: Text('Male'),
-                    icon: Icon(Icons.male),
+                    label: Text('Male', maxLines: 1, softWrap: false),
+                    icon: Icon(Icons.male, size: 18),
                   ),
                   ButtonSegment<Gender>(
                     value: Gender.female,
-                    label: Text('Female'),
-                    icon: Icon(Icons.female),
+                    label: Text('Female', maxLines: 1, softWrap: false),
+                    icon: Icon(Icons.female, size: 18),
                   ),
                 ],
                 selected: <Gender>{_gender},
@@ -454,7 +647,8 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
                   decimal: true,
                 ),
                 validator: (value) {
-                  final parsed = double.tryParse(value?.trim() ?? '');
+                  final normalized = value?.trim().replaceAll(',', '.') ?? '';
+                  final parsed = double.tryParse(normalized);
                   if (parsed == null ||
                       !parsed.isFinite ||
                       parsed < 50 ||
@@ -476,7 +670,8 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
                   decimal: true,
                 ),
                 validator: (value) {
-                  final parsed = double.tryParse(value?.trim() ?? '');
+                  final normalized = value?.trim().replaceAll(',', '.') ?? '';
+                  final parsed = double.tryParse(normalized);
                   if (parsed == null ||
                       !parsed.isFinite ||
                       parsed < 20 ||

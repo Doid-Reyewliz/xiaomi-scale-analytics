@@ -2862,6 +2862,774 @@ class MonthlyStatsCompanion extends UpdateCompanion<MonthlyStat> {
   }
 }
 
+class $ScaleConfigsTable extends ScaleConfigs
+    with TableInfo<$ScaleConfigsTable, ScaleConfig> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScaleConfigsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant<String>('Xiaomi Scale S400'),
+  );
+  static const VerificationMeta _macAddressMeta = const VerificationMeta(
+    'macAddress',
+  );
+  @override
+  late final GeneratedColumn<String> macAddress = GeneratedColumn<String>(
+    'mac_address',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bindkeyHexMeta = const VerificationMeta(
+    'bindkeyHex',
+  );
+  @override
+  late final GeneratedColumn<String> bindkeyHex = GeneratedColumn<String>(
+    'bindkey_hex',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    label,
+    macAddress,
+    bindkeyHex,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'scale_configs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ScaleConfig> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('mac_address')) {
+      context.handle(
+        _macAddressMeta,
+        macAddress.isAcceptableOrUnknown(data['mac_address']!, _macAddressMeta),
+      );
+    }
+    if (data.containsKey('bindkey_hex')) {
+      context.handle(
+        _bindkeyHexMeta,
+        bindkeyHex.isAcceptableOrUnknown(data['bindkey_hex']!, _bindkeyHexMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bindkeyHexMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ScaleConfig map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScaleConfig(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      macAddress: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mac_address'],
+      ),
+      bindkeyHex: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bindkey_hex'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ScaleConfigsTable createAlias(String alias) {
+    return $ScaleConfigsTable(attachedDatabase, alias);
+  }
+}
+
+class ScaleConfig extends DataClass implements Insertable<ScaleConfig> {
+  final int id;
+  final String label;
+  final String? macAddress;
+  final String bindkeyHex;
+  final DateTime updatedAt;
+  const ScaleConfig({
+    required this.id,
+    required this.label,
+    this.macAddress,
+    required this.bindkeyHex,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['label'] = Variable<String>(label);
+    if (!nullToAbsent || macAddress != null) {
+      map['mac_address'] = Variable<String>(macAddress);
+    }
+    map['bindkey_hex'] = Variable<String>(bindkeyHex);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ScaleConfigsCompanion toCompanion(bool nullToAbsent) {
+    return ScaleConfigsCompanion(
+      id: Value(id),
+      label: Value(label),
+      macAddress: macAddress == null && nullToAbsent
+          ? const Value.absent()
+          : Value(macAddress),
+      bindkeyHex: Value(bindkeyHex),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ScaleConfig.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScaleConfig(
+      id: serializer.fromJson<int>(json['id']),
+      label: serializer.fromJson<String>(json['label']),
+      macAddress: serializer.fromJson<String?>(json['macAddress']),
+      bindkeyHex: serializer.fromJson<String>(json['bindkeyHex']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'label': serializer.toJson<String>(label),
+      'macAddress': serializer.toJson<String?>(macAddress),
+      'bindkeyHex': serializer.toJson<String>(bindkeyHex),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ScaleConfig copyWith({
+    int? id,
+    String? label,
+    Value<String?> macAddress = const Value.absent(),
+    String? bindkeyHex,
+    DateTime? updatedAt,
+  }) => ScaleConfig(
+    id: id ?? this.id,
+    label: label ?? this.label,
+    macAddress: macAddress.present ? macAddress.value : this.macAddress,
+    bindkeyHex: bindkeyHex ?? this.bindkeyHex,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ScaleConfig copyWithCompanion(ScaleConfigsCompanion data) {
+    return ScaleConfig(
+      id: data.id.present ? data.id.value : this.id,
+      label: data.label.present ? data.label.value : this.label,
+      macAddress: data.macAddress.present
+          ? data.macAddress.value
+          : this.macAddress,
+      bindkeyHex: data.bindkeyHex.present
+          ? data.bindkeyHex.value
+          : this.bindkeyHex,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScaleConfig(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('macAddress: $macAddress, ')
+          ..write('bindkeyHex: $bindkeyHex, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, label, macAddress, bindkeyHex, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScaleConfig &&
+          other.id == this.id &&
+          other.label == this.label &&
+          other.macAddress == this.macAddress &&
+          other.bindkeyHex == this.bindkeyHex &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ScaleConfigsCompanion extends UpdateCompanion<ScaleConfig> {
+  final Value<int> id;
+  final Value<String> label;
+  final Value<String?> macAddress;
+  final Value<String> bindkeyHex;
+  final Value<DateTime> updatedAt;
+  const ScaleConfigsCompanion({
+    this.id = const Value.absent(),
+    this.label = const Value.absent(),
+    this.macAddress = const Value.absent(),
+    this.bindkeyHex = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  ScaleConfigsCompanion.insert({
+    this.id = const Value.absent(),
+    this.label = const Value.absent(),
+    this.macAddress = const Value.absent(),
+    required String bindkeyHex,
+    required DateTime updatedAt,
+  }) : bindkeyHex = Value(bindkeyHex),
+       updatedAt = Value(updatedAt);
+  static Insertable<ScaleConfig> custom({
+    Expression<int>? id,
+    Expression<String>? label,
+    Expression<String>? macAddress,
+    Expression<String>? bindkeyHex,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (label != null) 'label': label,
+      if (macAddress != null) 'mac_address': macAddress,
+      if (bindkeyHex != null) 'bindkey_hex': bindkeyHex,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  ScaleConfigsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? label,
+    Value<String?>? macAddress,
+    Value<String>? bindkeyHex,
+    Value<DateTime>? updatedAt,
+  }) {
+    return ScaleConfigsCompanion(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      macAddress: macAddress ?? this.macAddress,
+      bindkeyHex: bindkeyHex ?? this.bindkeyHex,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (macAddress.present) {
+      map['mac_address'] = Variable<String>(macAddress.value);
+    }
+    if (bindkeyHex.present) {
+      map['bindkey_hex'] = Variable<String>(bindkeyHex.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScaleConfigsCompanion(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('macAddress: $macAddress, ')
+          ..write('bindkeyHex: $bindkeyHex, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AppSettingsTable extends AppSettings
+    with TableInfo<$AppSettingsTable, AppSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _selectedUserIdMeta = const VerificationMeta(
+    'selectedUserId',
+  );
+  @override
+  late final GeneratedColumn<int> selectedUserId = GeneratedColumn<int>(
+    'selected_user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _soundEnabledMeta = const VerificationMeta(
+    'soundEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> soundEnabled = GeneratedColumn<bool>(
+    'sound_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("sound_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant<bool>(true),
+  );
+  static const VerificationMeta _weightUnitMeta = const VerificationMeta(
+    'weightUnit',
+  );
+  @override
+  late final GeneratedColumn<String> weightUnit = GeneratedColumn<String>(
+    'weight_unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant<String>('kg'),
+  );
+  static const VerificationMeta _themeModeMeta = const VerificationMeta(
+    'themeMode',
+  );
+  @override
+  late final GeneratedColumn<String> themeMode = GeneratedColumn<String>(
+    'theme_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant<String>('system'),
+  );
+  static const VerificationMeta _localeCodeMeta = const VerificationMeta(
+    'localeCode',
+  );
+  @override
+  late final GeneratedColumn<String> localeCode = GeneratedColumn<String>(
+    'locale_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant<String>('system'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    selectedUserId,
+    soundEnabled,
+    weightUnit,
+    themeMode,
+    localeCode,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('selected_user_id')) {
+      context.handle(
+        _selectedUserIdMeta,
+        selectedUserId.isAcceptableOrUnknown(
+          data['selected_user_id']!,
+          _selectedUserIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sound_enabled')) {
+      context.handle(
+        _soundEnabledMeta,
+        soundEnabled.isAcceptableOrUnknown(
+          data['sound_enabled']!,
+          _soundEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('weight_unit')) {
+      context.handle(
+        _weightUnitMeta,
+        weightUnit.isAcceptableOrUnknown(data['weight_unit']!, _weightUnitMeta),
+      );
+    }
+    if (data.containsKey('theme_mode')) {
+      context.handle(
+        _themeModeMeta,
+        themeMode.isAcceptableOrUnknown(data['theme_mode']!, _themeModeMeta),
+      );
+    }
+    if (data.containsKey('locale_code')) {
+      context.handle(
+        _localeCodeMeta,
+        localeCode.isAcceptableOrUnknown(data['locale_code']!, _localeCodeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AppSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppSetting(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      selectedUserId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}selected_user_id'],
+      ),
+      soundEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}sound_enabled'],
+      )!,
+      weightUnit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}weight_unit'],
+      )!,
+      themeMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}theme_mode'],
+      )!,
+      localeCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}locale_code'],
+      )!,
+    );
+  }
+
+  @override
+  $AppSettingsTable createAlias(String alias) {
+    return $AppSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class AppSetting extends DataClass implements Insertable<AppSetting> {
+  final int id;
+  final int? selectedUserId;
+  final bool soundEnabled;
+  final String weightUnit;
+  final String themeMode;
+  final String localeCode;
+  const AppSetting({
+    required this.id,
+    this.selectedUserId,
+    required this.soundEnabled,
+    required this.weightUnit,
+    required this.themeMode,
+    required this.localeCode,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || selectedUserId != null) {
+      map['selected_user_id'] = Variable<int>(selectedUserId);
+    }
+    map['sound_enabled'] = Variable<bool>(soundEnabled);
+    map['weight_unit'] = Variable<String>(weightUnit);
+    map['theme_mode'] = Variable<String>(themeMode);
+    map['locale_code'] = Variable<String>(localeCode);
+    return map;
+  }
+
+  AppSettingsCompanion toCompanion(bool nullToAbsent) {
+    return AppSettingsCompanion(
+      id: Value(id),
+      selectedUserId: selectedUserId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(selectedUserId),
+      soundEnabled: Value(soundEnabled),
+      weightUnit: Value(weightUnit),
+      themeMode: Value(themeMode),
+      localeCode: Value(localeCode),
+    );
+  }
+
+  factory AppSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppSetting(
+      id: serializer.fromJson<int>(json['id']),
+      selectedUserId: serializer.fromJson<int?>(json['selectedUserId']),
+      soundEnabled: serializer.fromJson<bool>(json['soundEnabled']),
+      weightUnit: serializer.fromJson<String>(json['weightUnit']),
+      themeMode: serializer.fromJson<String>(json['themeMode']),
+      localeCode: serializer.fromJson<String>(json['localeCode']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'selectedUserId': serializer.toJson<int?>(selectedUserId),
+      'soundEnabled': serializer.toJson<bool>(soundEnabled),
+      'weightUnit': serializer.toJson<String>(weightUnit),
+      'themeMode': serializer.toJson<String>(themeMode),
+      'localeCode': serializer.toJson<String>(localeCode),
+    };
+  }
+
+  AppSetting copyWith({
+    int? id,
+    Value<int?> selectedUserId = const Value.absent(),
+    bool? soundEnabled,
+    String? weightUnit,
+    String? themeMode,
+    String? localeCode,
+  }) => AppSetting(
+    id: id ?? this.id,
+    selectedUserId: selectedUserId.present
+        ? selectedUserId.value
+        : this.selectedUserId,
+    soundEnabled: soundEnabled ?? this.soundEnabled,
+    weightUnit: weightUnit ?? this.weightUnit,
+    themeMode: themeMode ?? this.themeMode,
+    localeCode: localeCode ?? this.localeCode,
+  );
+  AppSetting copyWithCompanion(AppSettingsCompanion data) {
+    return AppSetting(
+      id: data.id.present ? data.id.value : this.id,
+      selectedUserId: data.selectedUserId.present
+          ? data.selectedUserId.value
+          : this.selectedUserId,
+      soundEnabled: data.soundEnabled.present
+          ? data.soundEnabled.value
+          : this.soundEnabled,
+      weightUnit: data.weightUnit.present
+          ? data.weightUnit.value
+          : this.weightUnit,
+      themeMode: data.themeMode.present ? data.themeMode.value : this.themeMode,
+      localeCode: data.localeCode.present
+          ? data.localeCode.value
+          : this.localeCode,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSetting(')
+          ..write('id: $id, ')
+          ..write('selectedUserId: $selectedUserId, ')
+          ..write('soundEnabled: $soundEnabled, ')
+          ..write('weightUnit: $weightUnit, ')
+          ..write('themeMode: $themeMode, ')
+          ..write('localeCode: $localeCode')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    selectedUserId,
+    soundEnabled,
+    weightUnit,
+    themeMode,
+    localeCode,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppSetting &&
+          other.id == this.id &&
+          other.selectedUserId == this.selectedUserId &&
+          other.soundEnabled == this.soundEnabled &&
+          other.weightUnit == this.weightUnit &&
+          other.themeMode == this.themeMode &&
+          other.localeCode == this.localeCode);
+}
+
+class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
+  final Value<int> id;
+  final Value<int?> selectedUserId;
+  final Value<bool> soundEnabled;
+  final Value<String> weightUnit;
+  final Value<String> themeMode;
+  final Value<String> localeCode;
+  const AppSettingsCompanion({
+    this.id = const Value.absent(),
+    this.selectedUserId = const Value.absent(),
+    this.soundEnabled = const Value.absent(),
+    this.weightUnit = const Value.absent(),
+    this.themeMode = const Value.absent(),
+    this.localeCode = const Value.absent(),
+  });
+  AppSettingsCompanion.insert({
+    this.id = const Value.absent(),
+    this.selectedUserId = const Value.absent(),
+    this.soundEnabled = const Value.absent(),
+    this.weightUnit = const Value.absent(),
+    this.themeMode = const Value.absent(),
+    this.localeCode = const Value.absent(),
+  });
+  static Insertable<AppSetting> custom({
+    Expression<int>? id,
+    Expression<int>? selectedUserId,
+    Expression<bool>? soundEnabled,
+    Expression<String>? weightUnit,
+    Expression<String>? themeMode,
+    Expression<String>? localeCode,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (selectedUserId != null) 'selected_user_id': selectedUserId,
+      if (soundEnabled != null) 'sound_enabled': soundEnabled,
+      if (weightUnit != null) 'weight_unit': weightUnit,
+      if (themeMode != null) 'theme_mode': themeMode,
+      if (localeCode != null) 'locale_code': localeCode,
+    });
+  }
+
+  AppSettingsCompanion copyWith({
+    Value<int>? id,
+    Value<int?>? selectedUserId,
+    Value<bool>? soundEnabled,
+    Value<String>? weightUnit,
+    Value<String>? themeMode,
+    Value<String>? localeCode,
+  }) {
+    return AppSettingsCompanion(
+      id: id ?? this.id,
+      selectedUserId: selectedUserId ?? this.selectedUserId,
+      soundEnabled: soundEnabled ?? this.soundEnabled,
+      weightUnit: weightUnit ?? this.weightUnit,
+      themeMode: themeMode ?? this.themeMode,
+      localeCode: localeCode ?? this.localeCode,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (selectedUserId.present) {
+      map['selected_user_id'] = Variable<int>(selectedUserId.value);
+    }
+    if (soundEnabled.present) {
+      map['sound_enabled'] = Variable<bool>(soundEnabled.value);
+    }
+    if (weightUnit.present) {
+      map['weight_unit'] = Variable<String>(weightUnit.value);
+    }
+    if (themeMode.present) {
+      map['theme_mode'] = Variable<String>(themeMode.value);
+    }
+    if (localeCode.present) {
+      map['locale_code'] = Variable<String>(localeCode.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSettingsCompanion(')
+          ..write('id: $id, ')
+          ..write('selectedUserId: $selectedUserId, ')
+          ..write('soundEnabled: $soundEnabled, ')
+          ..write('weightUnit: $weightUnit, ')
+          ..write('themeMode: $themeMode, ')
+          ..write('localeCode: $localeCode')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2873,6 +3641,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $CalculatedMetricsTable(this);
   late final $WeeklyStatsTable weeklyStats = $WeeklyStatsTable(this);
   late final $MonthlyStatsTable monthlyStats = $MonthlyStatsTable(this);
+  late final $ScaleConfigsTable scaleConfigs = $ScaleConfigsTable(this);
+  late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final Index idxRawUserTimestamp = Index(
     'idx_raw_user_timestamp',
     'CREATE INDEX idx_raw_user_timestamp ON raw_measurements (user_id, timestamp)',
@@ -2895,6 +3665,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     calculatedMetrics,
     weeklyStats,
     monthlyStats,
+    scaleConfigs,
+    appSettings,
     idxRawUserTimestamp,
     idxWeeklyUserPeriod,
     idxMonthlyUserPeriod,
@@ -5185,6 +5957,443 @@ typedef $$MonthlyStatsTableProcessedTableManager =
       MonthlyStat,
       PrefetchHooks Function({bool userId})
     >;
+typedef $$ScaleConfigsTableCreateCompanionBuilder =
+    ScaleConfigsCompanion Function({
+      Value<int> id,
+      Value<String> label,
+      Value<String?> macAddress,
+      required String bindkeyHex,
+      required DateTime updatedAt,
+    });
+typedef $$ScaleConfigsTableUpdateCompanionBuilder =
+    ScaleConfigsCompanion Function({
+      Value<int> id,
+      Value<String> label,
+      Value<String?> macAddress,
+      Value<String> bindkeyHex,
+      Value<DateTime> updatedAt,
+    });
+
+class $$ScaleConfigsTableFilterComposer
+    extends Composer<_$AppDatabase, $ScaleConfigsTable> {
+  $$ScaleConfigsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get macAddress => $composableBuilder(
+    column: $table.macAddress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bindkeyHex => $composableBuilder(
+    column: $table.bindkeyHex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ScaleConfigsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScaleConfigsTable> {
+  $$ScaleConfigsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get macAddress => $composableBuilder(
+    column: $table.macAddress,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bindkeyHex => $composableBuilder(
+    column: $table.bindkeyHex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ScaleConfigsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScaleConfigsTable> {
+  $$ScaleConfigsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get macAddress => $composableBuilder(
+    column: $table.macAddress,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bindkeyHex => $composableBuilder(
+    column: $table.bindkeyHex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ScaleConfigsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ScaleConfigsTable,
+          ScaleConfig,
+          $$ScaleConfigsTableFilterComposer,
+          $$ScaleConfigsTableOrderingComposer,
+          $$ScaleConfigsTableAnnotationComposer,
+          $$ScaleConfigsTableCreateCompanionBuilder,
+          $$ScaleConfigsTableUpdateCompanionBuilder,
+          (
+            ScaleConfig,
+            BaseReferences<_$AppDatabase, $ScaleConfigsTable, ScaleConfig>,
+          ),
+          ScaleConfig,
+          PrefetchHooks Function()
+        > {
+  $$ScaleConfigsTableTableManager(_$AppDatabase db, $ScaleConfigsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScaleConfigsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ScaleConfigsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ScaleConfigsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String?> macAddress = const Value.absent(),
+                Value<String> bindkeyHex = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => ScaleConfigsCompanion(
+                id: id,
+                label: label,
+                macAddress: macAddress,
+                bindkeyHex: bindkeyHex,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String?> macAddress = const Value.absent(),
+                required String bindkeyHex,
+                required DateTime updatedAt,
+              }) => ScaleConfigsCompanion.insert(
+                id: id,
+                label: label,
+                macAddress: macAddress,
+                bindkeyHex: bindkeyHex,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ScaleConfigsTable, ScaleConfig>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ScaleConfigsTable,
+                    ScaleConfig
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ScaleConfigsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ScaleConfigsTable,
+      ScaleConfig,
+      $$ScaleConfigsTableFilterComposer,
+      $$ScaleConfigsTableOrderingComposer,
+      $$ScaleConfigsTableAnnotationComposer,
+      $$ScaleConfigsTableCreateCompanionBuilder,
+      $$ScaleConfigsTableUpdateCompanionBuilder,
+      (
+        ScaleConfig,
+        BaseReferences<_$AppDatabase, $ScaleConfigsTable, ScaleConfig>,
+      ),
+      ScaleConfig,
+      PrefetchHooks Function()
+    >;
+typedef $$AppSettingsTableCreateCompanionBuilder =
+    AppSettingsCompanion Function({
+      Value<int> id,
+      Value<int?> selectedUserId,
+      Value<bool> soundEnabled,
+      Value<String> weightUnit,
+      Value<String> themeMode,
+      Value<String> localeCode,
+    });
+typedef $$AppSettingsTableUpdateCompanionBuilder =
+    AppSettingsCompanion Function({
+      Value<int> id,
+      Value<int?> selectedUserId,
+      Value<bool> soundEnabled,
+      Value<String> weightUnit,
+      Value<String> themeMode,
+      Value<String> localeCode,
+    });
+
+class $$AppSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get selectedUserId => $composableBuilder(
+    column: $table.selectedUserId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get soundEnabled => $composableBuilder(
+    column: $table.soundEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get weightUnit => $composableBuilder(
+    column: $table.weightUnit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get themeMode => $composableBuilder(
+    column: $table.themeMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localeCode => $composableBuilder(
+    column: $table.localeCode,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get selectedUserId => $composableBuilder(
+    column: $table.selectedUserId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get soundEnabled => $composableBuilder(
+    column: $table.soundEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get weightUnit => $composableBuilder(
+    column: $table.weightUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get themeMode => $composableBuilder(
+    column: $table.themeMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localeCode => $composableBuilder(
+    column: $table.localeCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get selectedUserId => $composableBuilder(
+    column: $table.selectedUserId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get soundEnabled => $composableBuilder(
+    column: $table.soundEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get weightUnit => $composableBuilder(
+    column: $table.weightUnit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get themeMode =>
+      $composableBuilder(column: $table.themeMode, builder: (column) => column);
+
+  GeneratedColumn<String> get localeCode => $composableBuilder(
+    column: $table.localeCode,
+    builder: (column) => column,
+  );
+}
+
+class $$AppSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppSettingsTable,
+          AppSetting,
+          $$AppSettingsTableFilterComposer,
+          $$AppSettingsTableOrderingComposer,
+          $$AppSettingsTableAnnotationComposer,
+          $$AppSettingsTableCreateCompanionBuilder,
+          $$AppSettingsTableUpdateCompanionBuilder,
+          (
+            AppSetting,
+            BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>,
+          ),
+          AppSetting,
+          PrefetchHooks Function()
+        > {
+  $$AppSettingsTableTableManager(_$AppDatabase db, $AppSettingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int?> selectedUserId = const Value.absent(),
+                Value<bool> soundEnabled = const Value.absent(),
+                Value<String> weightUnit = const Value.absent(),
+                Value<String> themeMode = const Value.absent(),
+                Value<String> localeCode = const Value.absent(),
+              }) => AppSettingsCompanion(
+                id: id,
+                selectedUserId: selectedUserId,
+                soundEnabled: soundEnabled,
+                weightUnit: weightUnit,
+                themeMode: themeMode,
+                localeCode: localeCode,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int?> selectedUserId = const Value.absent(),
+                Value<bool> soundEnabled = const Value.absent(),
+                Value<String> weightUnit = const Value.absent(),
+                Value<String> themeMode = const Value.absent(),
+                Value<String> localeCode = const Value.absent(),
+              }) => AppSettingsCompanion.insert(
+                id: id,
+                selectedUserId: selectedUserId,
+                soundEnabled: soundEnabled,
+                weightUnit: weightUnit,
+                themeMode: themeMode,
+                localeCode: localeCode,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppSettingsTable, AppSetting>(table),
+                  BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppSettingsTable,
+      AppSetting,
+      $$AppSettingsTableFilterComposer,
+      $$AppSettingsTableOrderingComposer,
+      $$AppSettingsTableAnnotationComposer,
+      $$AppSettingsTableCreateCompanionBuilder,
+      $$AppSettingsTableUpdateCompanionBuilder,
+      (
+        AppSetting,
+        BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>,
+      ),
+      AppSetting,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5199,4 +6408,8 @@ class $AppDatabaseManager {
       $$WeeklyStatsTableTableManager(_db, _db.weeklyStats);
   $$MonthlyStatsTableTableManager get monthlyStats =>
       $$MonthlyStatsTableTableManager(_db, _db.monthlyStats);
+  $$ScaleConfigsTableTableManager get scaleConfigs =>
+      $$ScaleConfigsTableTableManager(_db, _db.scaleConfigs);
+  $$AppSettingsTableTableManager get appSettings =>
+      $$AppSettingsTableTableManager(_db, _db.appSettings);
 }

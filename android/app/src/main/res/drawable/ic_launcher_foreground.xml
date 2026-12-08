@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft glass elevation shadow under scale platform -->
+    <path
+        android:fillColor="#1F1B2A4A"
+        android:pathData="M39,29 L69,29 C76.7,29 83,35.3 83,43 L83,71 C83,78.7 76.7,85 69,85 L39,85 C31.3,85 25,78.7 25,71 L25,43 C25,35.3 31.3,29 39,29 Z" />
+
+    <!-- Frosted Glass Scale Platform (safe zone 27..81) -->
+    <path
+        android:pathData="M39,27 L69,27 C76.2,27 82,32.8 82,40 L82,68 C82,75.2 76.2,81 69,81 L39,81 C31.8,81 26,75.2 26,68 L26,40 C26,32.8 31.8,27 39,27 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="28"
+                android:startY="27"
+                android:endX="80"
+                android:endY="81"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#F2FFFFFF" />
+                <item android:offset="0.55" android:color="#D6FFFFFF" />
+                <item android:offset="1.0" android:color="#B8EEF4FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Frosted glass luminous outer rim -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="1.4"
+        android:pathData="M39,27.7 L69,27.7 C75.8,27.7 81.3,33.2 81.3,40 L81.3,68 C81.3,74.8 75.8,80.3 69,80.3 L39,80.3 C32.2,80.3 26.7,74.8 26.7,68 L26.7,40 C26.7,33.2 32.2,27.7 39,27.7 Z">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="26"
+                android:startY="27"
+                android:endX="82"
+                android:endY="81"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="0.5" android:color="#99FFFFFF" />
+                <item android:offset="1.0" android:color="#664285F4" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Recessed frosted dial window -->
+    <path
+        android:fillColor="#99EAF1FB"
+        android:pathData="M37,35 L71,35 C73.8,35 76,37.2 76,40 L76,54 C76,56.8 73.8,59 71,59 L37,59 C34.2,59 32,56.8 32,54 L32,40 C32,37.2 34.2,35 37,35 Z" />
+
+    <!-- Google-style 4-color segmented arc gauge inside dial -->
+    <!-- Segment 1: Google Blue (left) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#4285F4"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:pathData="M38.5,53.5 A16,16 0 0,1 46.2,40.8" />
+    <!-- Segment 2: Google Green (center-left) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#34A853"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:pathData="M49.5,39.4 A16,16 0 0,1 58.5,39.4" />
+    <!-- Segment 3: Google Yellow (center-right) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FBBC05"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:pathData="M61.8,40.8 A16,16 0 0,1 66.8,46.0" />
+    <!-- Segment 4: Google Red (right) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#EA4335"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:pathData="M68.4,49.2 A16,16 0 0,1 69.5,53.5" />
+
+    <!-- Gauge pointer needle & pivot -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#202124"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M54,54.5 L57.5,43.5" />
+    <path
+        android:fillColor="#202124"
+        android:pathData="M54,51.8 A2.7,2.7 0 1,0 54,57.2 A2.7,2.7 0 1,0 54,51.8 Z" />
+
+    <!-- Analytics trend line at bottom of frosted scale -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M35,72 L45,67 L54,70 L64,63.5 L73,66">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="35"
+                android:startY="72"
+                android:endX="73"
+                android:endY="64"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF4285F4" />
+                <item android:offset="0.55" android:color="#FF00ACC1" />
+                <item android:offset="1.0" android:color="#FF34A853" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Highlight dot on peak of trend line -->
+    <path
+        android:fillColor="#34A853"
+        android:pathData="M64,61.2 A2.3,2.3 0 1,0 64,65.8 A2.3,2.3 0 1,0 64,61.2 Z" />
+</vector>

@@ -11,6 +11,8 @@ void main() {
       (tester) async {
     final env = await WidgetTestEnv.create();
     await env.pumpApp(tester);
+    await tester.tap(find.text('Dashboard').last);
+    await tester.pumpAndSettle();
 
     expect(find.text('Welcome to Xiaomi Scale Analytics'), findsOneWidget);
     expect(find.text('Create Profile'), findsOneWidget);
@@ -52,6 +54,7 @@ void main() {
     );
 
     await env.pumpApp(tester, viewportSize: const Size(320, 568));
+    await tester.tap(find.text('Dashboard').last);
     await tester.pumpAndSettle();
 
     expect(find.text('76.5 kg'), findsOneWidget);

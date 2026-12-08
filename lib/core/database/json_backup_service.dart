@@ -24,7 +24,10 @@ class JsonBackupService implements BackupService {
   final String _defaultFileName;
 
   @override
-  Future<File> exportJsonBackup({String? targetPath}) async {
+  Future<File> exportJsonBackup({
+    String? targetPath,
+    bool includeScaleConfigs = true,
+  }) async {
     try {
       final File targetFile;
       if (targetPath != null) {
@@ -42,6 +45,9 @@ class JsonBackupService implements BackupService {
         final calculatedMetrics = await _db.select(_db.calculatedMetrics).get();
         final weeklyStats = await _db.select(_db.weeklyStats).get();
         final monthlyStats = await _db.select(_db.monthlyStats).get();
+        final scaleConfigs = includeScaleConfigs
+            ? await _db.select(_db.scaleConfigs).get()
+            : const <ScaleConfig>[];
 
         return <String, Object?>{
           'schemaVersion': _db.schemaVersion,
@@ -120,6 +126,17 @@ class JsonBackupService implements BackupService {
                 },
               )
               .toList(),
+          'scaleConfigs': scaleConfigs
+              .map(
+                (ScaleConfig s) => <String, Object?>{
+                  'id': s.id,
+                  'label': s.label,
+                  'macAddress': s.macAddress,
+                  'bindkeyHex': s.bindkeyHex,
+                  'updatedAt': s.updatedAt.toUtc().toIso8601String(),
+                },
+              )
+              .toList(),
         };
       });
 
@@ -172,6 +189,10 @@ class JsonBackupService implements BackupService {
       final monthlyStats = _parseMonthlyStats(
         _requireList(decoded, 'monthlyStats'),
       );
+      final hasScaleConfigs = decoded.containsKey('scaleConfigs');
+      final scaleConfigs = hasScaleConfigs
+          ? _parseScaleConfigs(_requireList(decoded, 'scaleConfigs'))
+          : const <ScaleConfigsCompanion>[];
 
       await _db.transaction(() async {
         await _db.delete(_db.calculatedMetrics).go();
@@ -179,6 +200,9 @@ class JsonBackupService implements BackupService {
         await _db.delete(_db.monthlyStats).go();
         await _db.delete(_db.rawMeasurements).go();
         await _db.delete(_db.users).go();
+        if (hasScaleConfigs) {
+          await _db.delete(_db.scaleConfigs).go();
+        }
 
         await _db.batch((Batch b) {
           if (users.isNotEmpty) {
@@ -195,6 +219,9 @@ class JsonBackupService implements BackupService {
           }
           if (monthlyStats.isNotEmpty) {
             b.insertAll(_db.monthlyStats, monthlyStats);
+          }
+          if (scaleConfigs.isNotEmpty) {
+            b.insertAll(_db.scaleConfigs, scaleConfigs);
           }
         });
       });
@@ -327,6 +354,24 @@ class JsonBackupService implements BackupService {
           _optionalDouble(m, 'goalAchievementPct'),
         ),
         measurementCount: _requireInt(m, 'measurementCount'),
+      );
+    }).toList();
+  }
+
+  List<ScaleConfigsCompanion> _parseScaleConfigs(
+    List<Map<String, dynamic>> items,
+  ) {
+    return items.map((Map<String, dynamic> m) {
+      final macRaw = m['macAddress'];
+      if (macRaw != null && macRaw is! String) {
+        throw const BackupException('Invalid String field "macAddress"');
+      }
+      return ScaleConfigsCompanion.insert(
+        id: Value<int>(_requireInt(m, 'id')),
+        label: Value<String>(_requireString(m, 'label')),
+        macAddress: Value<String?>(macRaw as String?),
+        bindkeyHex: _requireString(m, 'bindkeyHex'),
+        updatedAt: _requireDateTime(m, 'updatedAt'),
       );
     }).toList();
   }
