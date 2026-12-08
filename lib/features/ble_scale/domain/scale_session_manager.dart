@@ -63,7 +63,23 @@ class ScaleSessionManager {
 
     if (reading.weightRemoved) {
       _cancelImpedanceTimer();
+      final pending = _pendingStabilizedReading;
       _pendingStabilizedReading = null;
+      if (pending != null) {
+        final fallbackReading = BleScaleReading(
+          weightKg: pending.weightKg,
+          unit: pending.unit,
+          timestamp: pending.timestamp,
+          isStabilized: pending.isStabilized,
+          isImpedanceCompleted: false,
+          weightRemoved: pending.weightRemoved,
+          impedanceOhm: null,
+          rawHex: pending.rawHex,
+          deviceId: pending.deviceId,
+          deviceName: pending.deviceName,
+        );
+        _emitCompletedIfNotDuplicate(fallbackReading);
+      }
       _lastCompletedReading = null;
       _lastCompletedAt = null;
       _setState(ScaleSessionState.weightRemoved);
@@ -187,7 +203,9 @@ class ScaleSessionManager {
     }
 
     final sameDevice = candidate.deviceId == last.deviceId;
-    final sameTimestamp = candidate.timestamp == last.timestamp;
+    final sameTimestamp =
+        candidate.timestamp.difference(last.timestamp).abs() <
+            deduplicationCooldown;
     final sameWeight = (candidate.weightKg - last.weightKg).abs() <= 0.05;
     final sameImpedance =
         ignoreImpedance || candidate.impedanceOhm == last.impedanceOhm;
@@ -196,6 +214,10 @@ class ScaleSessionManager {
   }
 
   static bool _isBodyCompositionPacket(BleScaleReading reading) {
+    final expectsImpedance = reading.expectsImpedance;
+    if (expectsImpedance != null) {
+      return expectsImpedance;
+    }
     final hexLength = reading.rawHex.replaceAll(RegExp(r'\s+'), '').length;
     return hexLength >= BleConstants.bodyCompositionPacketLength * 2;
   }

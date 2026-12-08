@@ -9,40 +9,67 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../../core/constants/ble_constants.dart';
 import '../../../../core/domain/entities/ble_scale_reading.dart';
 import '../../../../core/domain/entities/enums.dart';
+import '../../../../core/domain/entities/scale_config.dart';
 import '../../../../core/domain/repositories/ble_scale_data_source.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../parsers/mibeacon_scale_parser.dart';
 import '../parsers/xiaomi_scale_packet_parser.dart';
 
 /// Passive BLE advertisement scanner backed by `flutter_blue_plus`.
 ///
-/// Scans for Xiaomi Weight Scale (`0x181D`) and Body Composition (`0x181B`)
-/// service data advertisements with `continuousUpdates: true` so live weigh-in
-/// frames stream continuously without holding a GATT connection.
+/// Scans for Xiaomi Weight Scale (`0x181D`), Body Composition (`0x181B`),
+/// and MiBeacon v5 (`0xFE95`, e.g. S400 / S200) service data advertisements
+/// with `continuousUpdates: true` so live weigh-in frames stream continuously
+/// without holding a GATT connection.
 class FlutterBluePlusDataSource implements BleScaleDataSource {
   FlutterBluePlusDataSource({
     this.parser = const XiaomiScalePacketParser(),
+    MiBeaconScaleParser? miBeaconParser,
+    List<ScaleConfig> initialScaleConfigs = const <ScaleConfig>[],
+    this.scaleConfigsLoader,
+    this.onUnconfiguredMiBeaconScaleDetected,
     this.continuousUpdates = true,
     this.backgroundScan = false,
     this.scanTimeout,
     this.androidScanMode = AndroidScanMode.lowLatency,
     this.checkPermissions = true,
     this.permissionChecker,
+    this.permissionRequester,
+    this.isAndroidOverride,
     Stream<BluetoothAdapterState>? adapterStateStream,
     Stream<List<ScanResult>>? scanResultsStream,
+    Stream<BluetoothAdapterState> Function()? adapterStateStreamProvider,
+    Stream<List<ScanResult>> Function()? scanResultsStreamProvider,
     this.onStartScan,
     this.onStopScan,
-  })  : _adapterStateStream = adapterStateStream ?? FlutterBluePlus.adapterState,
-        _scanResultsStream = scanResultsStream ?? FlutterBluePlus.scanResults;
+  })  : _miBeaconParser = miBeaconParser ?? MiBeaconScaleParser(),
+        _scaleConfigs = List<ScaleConfig>.unmodifiable(initialScaleConfigs),
+        _adapterStateStreamProvider = adapterStateStreamProvider ??
+            (adapterStateStream != null
+                ? () => adapterStateStream
+                : () => FlutterBluePlus.adapterState),
+        _scanResultsStreamProvider = scanResultsStreamProvider ??
+            (scanResultsStream != null
+                ? () => scanResultsStream
+                : () => FlutterBluePlus.onScanResults);
 
   final XiaomiScalePacketParser parser;
+  final MiBeaconScaleParser _miBeaconParser;
+  final Future<List<ScaleConfig>> Function()? scaleConfigsLoader;
+  final void Function(String? macAddress, int productId)?
+      onUnconfiguredMiBeaconScaleDetected;
   final bool continuousUpdates;
   final bool backgroundScan;
   final Duration? scanTimeout;
   final AndroidScanMode androidScanMode;
   final bool checkPermissions;
   final Future<bool> Function()? permissionChecker;
-  final Stream<BluetoothAdapterState> _adapterStateStream;
-  final Stream<List<ScanResult>> _scanResultsStream;
+  final Future<Map<Permission, PermissionStatus>> Function(
+    List<Permission> permissions,
+  )? permissionRequester;
+  final bool? isAndroidOverride;
+  final Stream<BluetoothAdapterState> Function() _adapterStateStreamProvider;
+  final Stream<List<ScanResult>> Function() _scanResultsStreamProvider;
   final Future<void> Function()? onStartScan;
   final Future<void> Function()? onStopScan;
 
@@ -50,13 +77,20 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
       StreamController<BleConnectionState>.broadcast();
   final StreamController<BleScaleReading> _readingsController =
       StreamController<BleScaleReading>.broadcast();
+  final StreamController<String?> _unconfiguredScaleMacController =
+      StreamController<String?>.broadcast();
 
+  List<ScaleConfig> _scaleConfigs;
+  String? _lastUnconfiguredMac;
   StreamSubscription<List<ScanResult>>? _scanSub;
   StreamSubscription<BluetoothAdapterState>? _adapterSub;
+  Completer<BluetoothAdapterState>? _pendingAdapterCompleter;
   BleConnectionState _currentConnectionState = BleConnectionState.disconnected;
   bool _isScanning = false;
   bool _isDisposed = false;
   Future<void>? _inFlightStartScan;
+  int _inFlightStartScanGeneration = 0;
+  Future<void>? _inFlightStopScan;
   int _scanGeneration = 0;
 
   @override
@@ -65,6 +99,31 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
 
   @override
   Stream<BleScaleReading> get readings => _readingsController.stream;
+
+  /// Broadcasts the MAC address (or `null` once resolved) of an encrypted
+  /// `0xFE95` Xiaomi S400/S200 scale detected nearby without a valid bindkey.
+  Stream<String?> get unconfiguredScaleMacs =>
+      _unconfiguredScaleMacController.stream;
+
+  /// Current unconfigured S400/S200 MAC snapshot, if any.
+  String? get lastUnconfiguredMac => _lastUnconfiguredMac;
+
+  /// Updates the active list of configured MiBeacon scale bindkeys.
+  void updateScaleConfigs(List<ScaleConfig> configs) {
+    _scaleConfigs = List<ScaleConfig>.unmodifiable(configs);
+    if (configs.isNotEmpty && _lastUnconfiguredMac != null) {
+      final macMatch = configs.any((c) {
+        final cfgMac = ScaleConfig.normalizeMacAddress(c.macAddress);
+        return cfgMac == null || cfgMac == _lastUnconfiguredMac;
+      });
+      if (macMatch) {
+        _lastUnconfiguredMac = null;
+        if (!_isDisposed && !_unconfiguredScaleMacController.isClosed) {
+          _unconfiguredScaleMacController.add(null);
+        }
+      }
+    }
+  }
 
   /// Current connection/scanning state snapshot.
   BleConnectionState get currentConnectionState => _currentConnectionState;
@@ -78,12 +137,15 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
     }
 
     final existingStart = _inFlightStartScan;
-    if (existingStart != null) {
+    if (existingStart != null &&
+        _inFlightStartScanGeneration == _scanGeneration) {
       return existingStart;
     }
 
-    final future = _performStartScan();
+    final generation = ++_scanGeneration;
+    final future = _performStartScan(generation);
     _inFlightStartScan = future;
+    _inFlightStartScanGeneration = generation;
     try {
       await future;
     } finally {
@@ -93,16 +155,34 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
     }
   }
 
-  Future<void> _performStartScan() async {
-    final generation = ++_scanGeneration;
+  Future<void> _performStartScan(int generation) async {
+    final pendingStop = _inFlightStopScan;
+    if (pendingStop != null) {
+      await pendingStop;
+      if (_isDisposed || generation != _scanGeneration) return;
+    }
 
-    await _scanSub?.cancel();
+    final oldScanSub = _scanSub;
     _scanSub = null;
+    await oldScanSub?.cancel();
     if (_isDisposed || generation != _scanGeneration) return;
 
-    await _adapterSub?.cancel();
+    final oldAdapterSub = _adapterSub;
     _adapterSub = null;
+    await oldAdapterSub?.cancel();
     if (_isDisposed || generation != _scanGeneration) return;
+
+    final loader = scaleConfigsLoader;
+    if (loader != null) {
+      try {
+        final loaded = await loader();
+        if (_isDisposed || generation != _scanGeneration) return;
+        updateScaleConfigs(loaded);
+      } catch (_) {
+        if (_isDisposed || generation != _scanGeneration) return;
+        // Proceed with cached scale configs if repository read fails.
+      }
+    }
 
     if (checkPermissions) {
       final granted = await _ensurePermissions();
@@ -115,37 +195,89 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
       }
     }
 
-    final adapterState = await _readCurrentAdapterState();
-    if (_isDisposed || generation != _scanGeneration) return;
+    final adapterStream = _adapterStateStreamProvider();
+    final initialAdapterCompleter = Completer<BluetoothAdapterState>();
+    _pendingAdapterCompleter = initialAdapterCompleter;
+
+    late final StreamSubscription<BluetoothAdapterState> adapterSub;
+    adapterSub = adapterStream.listen(
+      (state) {
+        if (!initialAdapterCompleter.isCompleted) {
+          initialAdapterCompleter.complete(state);
+          return;
+        }
+        if (_isDisposed || generation != _scanGeneration) return;
+        if (state != BluetoothAdapterState.on && _isScanning) {
+          _isScanning = false;
+          final scanSub = _scanSub;
+          _scanSub = null;
+          final currentAdapterSub = _adapterSub;
+          _adapterSub = null;
+          _emitConnectionState(BleConnectionState.error);
+          unawaited(_cleanupAfterAdapterOff(scanSub, currentAdapterSub));
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!initialAdapterCompleter.isCompleted) {
+          initialAdapterCompleter.complete(BluetoothAdapterState.unknown);
+          return;
+        }
+        if (_isDisposed || generation != _scanGeneration) return;
+        if (_isScanning) {
+          _isScanning = false;
+          final scanSub = _scanSub;
+          _scanSub = null;
+          final currentAdapterSub = _adapterSub;
+          _adapterSub = null;
+          _emitConnectionState(BleConnectionState.error);
+          unawaited(_cleanupAfterAdapterOff(scanSub, currentAdapterSub));
+        } else {
+          _emitConnectionState(BleConnectionState.error);
+        }
+      },
+      onDone: () {
+        if (!initialAdapterCompleter.isCompleted) {
+          initialAdapterCompleter.complete(BluetoothAdapterState.unknown);
+        }
+      },
+    );
+    _adapterSub = adapterSub;
+
+    final adapterState = await initialAdapterCompleter.future.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => BluetoothAdapterState.unknown,
+    );
+    if (identical(_pendingAdapterCompleter, initialAdapterCompleter)) {
+      _pendingAdapterCompleter = null;
+    }
+
+    if (_isDisposed || generation != _scanGeneration) {
+      if (identical(_adapterSub, adapterSub)) {
+        _adapterSub = null;
+      }
+      await adapterSub.cancel();
+      return;
+    }
     if (adapterState != BluetoothAdapterState.on) {
+      if (identical(_adapterSub, adapterSub)) {
+        _adapterSub = null;
+      }
+      await adapterSub.cancel();
       _emitConnectionState(BleConnectionState.error);
       throw BleException(
         'Bluetooth adapter is not ready (state: ${adapterState.name}).',
       );
     }
 
-    _adapterSub = _adapterStateStream.listen(
-      (state) {
-        if (_isDisposed) return;
-        if (state != BluetoothAdapterState.on && _isScanning) {
-          _isScanning = false;
-          _emitConnectionState(BleConnectionState.error);
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (_isDisposed) return;
-        _emitConnectionState(BleConnectionState.error);
-      },
-    );
-
-    _scanSub = _scanResultsStream.listen(
+    final scanSub = _scanResultsStreamProvider().listen(
       _handleScanResults,
       onError: (Object error, StackTrace stackTrace) {
-        if (_isDisposed) return;
+        if (_isDisposed || generation != _scanGeneration) return;
         _isScanning = false;
         _emitConnectionState(BleConnectionState.error);
       },
     );
+    _scanSub = scanSub;
 
     _isScanning = true;
     _emitConnectionState(BleConnectionState.scanning);
@@ -159,34 +291,44 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
             ? AndroidScanMode.lowPower
             : androidScanMode;
         await FlutterBluePlus.startScan(
-          withServices: <Guid>[
-            Guid(BleConstants.weightScaleServiceUuid),
-            Guid(BleConstants.bodyCompositionServiceUuid),
-          ],
           continuousUpdates: continuousUpdates,
+          oneByOne: true,
           timeout: scanTimeout,
           androidScanMode: effectiveScanMode,
+          androidCheckLocationServices: false,
         );
       }
 
-      if (_isDisposed || generation != _scanGeneration) {
-        _isScanning = false;
-        await _scanSub?.cancel();
-        _scanSub = null;
-        await _adapterSub?.cancel();
-        _adapterSub = null;
-        await _invokeStopScanSafely();
+      if (_isDisposed || generation != _scanGeneration || !_isScanning) {
+        if (generation == _scanGeneration) {
+          _isScanning = false;
+        }
+        if (identical(_scanSub, scanSub)) {
+          _scanSub = null;
+        }
+        await scanSub.cancel();
+        if (identical(_adapterSub, adapterSub)) {
+          _adapterSub = null;
+        }
+        await adapterSub.cancel();
         return;
       }
     } catch (error, stackTrace) {
-      _isScanning = false;
-      await _scanSub?.cancel();
-      _scanSub = null;
-      await _adapterSub?.cancel();
-      _adapterSub = null;
-      if (!_isDisposed && generation == _scanGeneration) {
-        _emitConnectionState(BleConnectionState.error);
+      if (generation == _scanGeneration) {
+        _isScanning = false;
       }
+      if (identical(_scanSub, scanSub)) {
+        _scanSub = null;
+      }
+      await scanSub.cancel();
+      if (identical(_adapterSub, adapterSub)) {
+        _adapterSub = null;
+      }
+      await adapterSub.cancel();
+      if (_isDisposed || generation != _scanGeneration) {
+        return;
+      }
+      _emitConnectionState(BleConnectionState.error);
       if (error is BleException) rethrow;
       throw BleException(
         'Failed to start BLE scan: $error',
@@ -198,20 +340,55 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
 
   @override
   Future<void> stopScan() async {
-    _scanGeneration++;
-    await _scanSub?.cancel();
+    final stopGeneration = ++_scanGeneration;
+    _inFlightStartScan = null;
+    final pendingCompleter = _pendingAdapterCompleter;
+    if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+      pendingCompleter.complete(BluetoothAdapterState.unknown);
+    }
+    _pendingAdapterCompleter = null;
+    final scanSub = _scanSub;
     _scanSub = null;
-    await _adapterSub?.cancel();
+    final adapterSub = _adapterSub;
     _adapterSub = null;
+    final wasScanning = _isScanning;
+    _isScanning = false;
 
-    if (_isScanning) {
-      _isScanning = false;
-      await _invokeStopScanSafely();
+    final previousStop = _inFlightStopScan;
+    final stopFuture = () async {
+      if (previousStop != null) {
+        await previousStop;
+      }
+      await scanSub?.cancel();
+      await adapterSub?.cancel();
+      if (wasScanning) {
+        await _invokeStopScanSafely();
+      }
+      if (!_isDisposed && stopGeneration == _scanGeneration) {
+        _emitConnectionState(BleConnectionState.disconnected);
+      }
+    }();
+    _inFlightStopScan = stopFuture;
+    try {
+      await stopFuture;
+    } finally {
+      if (identical(_inFlightStopScan, stopFuture)) {
+        _inFlightStopScan = null;
+      }
     }
+  }
 
-    if (!_isDisposed) {
-      _emitConnectionState(BleConnectionState.disconnected);
-    }
+  Future<void> _cleanupAfterAdapterOff(
+    StreamSubscription<List<ScanResult>>? scanSub,
+    StreamSubscription<BluetoothAdapterState>? adapterSub,
+  ) async {
+    try {
+      await scanSub?.cancel();
+    } catch (_) {}
+    try {
+      await adapterSub?.cancel();
+    } catch (_) {}
+    await _invokeStopScanSafely();
   }
 
   Future<void> _invokeStopScanSafely() async {
@@ -239,6 +416,9 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
     if (!_readingsController.isClosed) {
       await _readingsController.close();
     }
+    if (!_unconfiguredScaleMacController.isClosed) {
+      await _unconfiguredScaleMacController.close();
+    }
   }
 
   void _handleScanResults(List<ScanResult> results) {
@@ -258,10 +438,52 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
       final deviceName = advName.isNotEmpty
           ? advName
           : (platformName.isNotEmpty ? platformName : null);
+      final deviceId = result.device.remoteId.str;
+
+      final miBeaconBytes = mappedServiceData[BleConstants.miBeaconServiceUuid16] ??
+          mappedServiceData[BleConstants.miBeaconServiceUuid];
+      if (miBeaconBytes != null) {
+        final miResult = _miBeaconParser.parsePacket(
+          miBeaconBytes,
+          configs: _scaleConfigs,
+          deviceId: deviceId,
+          deviceName: deviceName,
+        );
+        if (miResult != null) {
+          if (miResult.needsBindkey) {
+            final detectedMac = miResult.macAddress ??
+                ScaleConfig.normalizeMacAddress(deviceId);
+            if (detectedMac != _lastUnconfiguredMac) {
+              _lastUnconfiguredMac = detectedMac;
+              if (!_isDisposed && !_unconfiguredScaleMacController.isClosed) {
+                _unconfiguredScaleMacController.add(detectedMac);
+              }
+            }
+            onUnconfiguredMiBeaconScaleDetected?.call(
+              detectedMac,
+              miResult.productId,
+            );
+          } else if (miResult.reading != null) {
+            if (_lastUnconfiguredMac != null) {
+              _lastUnconfiguredMac = null;
+              if (!_isDisposed && !_unconfiguredScaleMacController.isClosed) {
+                _unconfiguredScaleMacController.add(null);
+              }
+            }
+            if (!_isDisposed && !_readingsController.isClosed) {
+              _readingsController.add(miResult.reading!);
+            }
+            continue;
+          }
+          if (mappedServiceData.length == 1) {
+            continue;
+          }
+        }
+      }
 
       final reading = parser.tryParseServiceData(
         mappedServiceData,
-        deviceId: result.device.remoteId.str,
+        deviceId: deviceId,
         deviceName: deviceName,
       );
 
@@ -271,32 +493,25 @@ class FlutterBluePlusDataSource implements BleScaleDataSource {
     }
   }
 
-  Future<BluetoothAdapterState> _readCurrentAdapterState() async {
-    try {
-      return await _adapterStateStream.first.timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => BluetoothAdapterState.unknown,
-      );
-    } catch (_) {
-      return BluetoothAdapterState.unknown;
-    }
-  }
-
   Future<bool> _ensurePermissions() async {
     final checker = permissionChecker;
     if (checker != null) {
       return checker();
     }
-    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) {
+    final isAndroid = isAndroidOverride ?? (!kIsWeb && Platform.isAndroid);
+    final isIos = !kIsWeb && Platform.isIOS;
+    if (!isAndroid && !isIos) {
       return true;
     }
 
     try {
-      final statuses = await <Permission>[
+      final permissionsToRequest = <Permission>[
         Permission.bluetoothScan,
         Permission.bluetoothConnect,
-        if (Platform.isAndroid) Permission.locationWhenInUse,
-      ].request();
+      ];
+      final statuses = permissionRequester != null
+          ? await permissionRequester!(permissionsToRequest)
+          : await permissionsToRequest.request();
 
       return statuses.values.every(
         (status) => status.isGranted || status.isLimited,

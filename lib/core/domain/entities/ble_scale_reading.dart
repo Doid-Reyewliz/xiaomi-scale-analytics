@@ -1,6 +1,6 @@
 import 'enums.dart';
 
-/// Parsed BLE packet reading from a Xiaomi scale (0x181D or 0x181B).
+/// Parsed BLE packet reading from a Xiaomi scale (0x181D, 0x181B, or 0xFE95).
 class BleScaleReading {
   const BleScaleReading({
     required this.weightKg,
@@ -13,6 +13,7 @@ class BleScaleReading {
     required this.rawHex,
     this.deviceId,
     this.deviceName,
+    this.expectsImpedance,
   });
 
   final double weightKg;
@@ -25,6 +26,11 @@ class BleScaleReading {
   final String rawHex;
   final String? deviceId;
   final String? deviceName;
+
+  /// Optional override indicating whether this scale packet expects an impedance
+  /// follow-up when [isStabilized] is true and [isImpedanceCompleted] is false.
+  /// When `null`, [ScaleSessionManager] falls back to packet byte length.
+  final bool? expectsImpedance;
 
   bool get isCompleteMeasurement => isStabilized && !weightRemoved;
 
@@ -41,7 +47,8 @@ class BleScaleReading {
         other.impedanceOhm == impedanceOhm &&
         other.rawHex == rawHex &&
         other.deviceId == deviceId &&
-        other.deviceName == deviceName;
+        other.deviceName == deviceName &&
+        other.expectsImpedance == expectsImpedance;
   }
 
   @override
@@ -56,5 +63,6 @@ class BleScaleReading {
     rawHex,
     deviceId,
     deviceName,
+    expectsImpedance,
   );
 }

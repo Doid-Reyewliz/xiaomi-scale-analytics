@@ -2,7 +2,9 @@ import '../../../../core/constants/bia_constants.dart';
 import '../../../../core/constants/ble_constants.dart';
 import '../../../../core/domain/entities/ble_scale_reading.dart';
 import '../../../../core/domain/entities/enums.dart';
+import '../../../../core/domain/entities/scale_config.dart';
 import '../../../../core/errors/app_exception.dart';
+import 'mibeacon_scale_parser.dart';
 
 /// Parses raw BLE advertisement and GATT packets from Xiaomi Mi Smart Scale 1/2
 /// (`0x181D` / `0x2A9D`) and Mi Body Composition Scale 1/2 (`0x181B` / `0x2A9C`).
@@ -128,7 +130,11 @@ class XiaomiScalePacketParser {
   }
 
   /// Attempts to parse BLE advertisement [serviceData] keyed by 16-bit
-  /// (`181b` / `181d`) or 128-bit (`0000181b-...` / `0000181d-...`) UUIDs.
+  /// (`181b` / `181d` / `fe95`) or 128-bit (`0000181b-...` / `0000181d-...` /
+  /// `0000fe95-...`) UUIDs.
+  ///
+  /// For `0xFE95` (MiBeacon S400 / S200), pass [scaleConfigs] or [bindkey] (and
+  /// optional [overrideMac] and stateful [miBeaconParser]).
   ///
   /// Returns `null` if no supported service UUID is present or if the payload
   /// is malformed.
@@ -137,6 +143,10 @@ class XiaomiScalePacketParser {
     String? deviceId,
     String? deviceName,
     DateTime? fallbackNow,
+    List<ScaleConfig> scaleConfigs = const <ScaleConfig>[],
+    List<int>? bindkey,
+    String? overrideMac,
+    MiBeaconScaleParser? miBeaconParser,
   }) {
     for (final entry in serviceData.entries) {
       final normalizedUuid = entry.key.trim().toLowerCase();
@@ -149,7 +159,7 @@ class XiaomiScalePacketParser {
             fallbackNow: fallbackNow,
           );
         } on BleException {
-          return null;
+          continue;
         }
       }
       if (_isWeightScaleServiceUuid(normalizedUuid)) {
@@ -161,7 +171,22 @@ class XiaomiScalePacketParser {
             fallbackNow: fallbackNow,
           );
         } on BleException {
-          return null;
+          continue;
+        }
+      }
+      if (_isMiBeaconServiceUuid(normalizedUuid)) {
+        final parser = miBeaconParser ?? MiBeaconScaleParser();
+        final result = parser.parsePacket(
+          entry.value,
+          configs: scaleConfigs,
+          bindkey: bindkey,
+          deviceId: deviceId,
+          overrideMac: overrideMac,
+          deviceName: deviceName,
+          fallbackNow: fallbackNow,
+        );
+        if (result?.reading != null) {
+          return result!.reading;
         }
       }
     }
@@ -206,6 +231,11 @@ class XiaomiScalePacketParser {
   static bool _isWeightScaleServiceUuid(String lowerUuid) {
     return lowerUuid == BleConstants.weightScaleServiceUuid16 ||
         lowerUuid == BleConstants.weightScaleServiceUuid;
+  }
+
+  static bool _isMiBeaconServiceUuid(String lowerUuid) {
+    return lowerUuid == BleConstants.miBeaconServiceUuid16 ||
+        lowerUuid == BleConstants.miBeaconServiceUuid;
   }
 
   static WeightUnit _resolveUnit({required bool isLbs, required bool isJin}) {

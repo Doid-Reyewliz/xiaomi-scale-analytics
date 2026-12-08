@@ -1,10 +1,13 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaomi_scale_analytics/core/domain/entities/ble_scale_reading.dart';
 import 'package:xiaomi_scale_analytics/core/domain/entities/enums.dart';
 import 'package:xiaomi_scale_analytics/core/domain/providers/core_providers.dart';
 import 'package:xiaomi_scale_analytics/core/domain/repositories/ble_scale_data_source.dart';
+import 'package:xiaomi_scale_analytics/core/errors/app_exception.dart';
 
 import 'widget_test_helpers.dart';
 
@@ -25,10 +28,19 @@ class _ErrorInjectingBleDataSource implements BleScaleDataSource {
 
   int startScanCount = 0;
   int stopScanCount = 0;
+  bool failNextStartScan = false;
+  Object nextStartScanError = const BleException('Bluetooth adapter is not ready.');
+
+  void emitConnectionState(BleConnectionState state) =>
+      _connController.add(state);
 
   @override
   Future<void> startScan() async {
     startScanCount += 1;
+    if (failNextStartScan) {
+      _connController.add(BleConnectionState.error);
+      throw nextStartScanError;
+    }
     _connController.add(BleConnectionState.scanning);
   }
 
@@ -74,6 +86,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('75.4'), findsOneWidget);
     expect(find.text('Unstabilized'), findsOneWidget);
+    expect(env.soundService.playCount, 0);
 
     // Stabilized reading awaiting impedance
     env.bleDataSource.emitReading(
@@ -92,6 +105,7 @@ void main() {
     expect(find.text('75.9'), findsOneWidget);
     expect(find.text('Stabilized'), findsOneWidget);
     expect(find.text('Measuring Impedance'), findsOneWidget);
+    expect(env.soundService.playCount, 0);
 
     // Completed reading with impedance
     env.bleDataSource.emitReading(
@@ -111,6 +125,36 @@ void main() {
 
     expect(find.text('Impedance: 500 Ω'), findsOneWidget);
     expect(find.text('Saved for Alex'), findsOneWidget);
+    expect(env.soundService.playCount, 1);
+
+    // Duplicate completed reading within cooldown & weightRemoved must NOT replay sound
+    env.bleDataSource.emitReading(
+      BleScaleReading(
+        weightKg: 75.9,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 8, 0, 2),
+        isStabilized: true,
+        isImpedanceCompleted: true,
+        weightRemoved: false,
+        impedanceOhm: 500,
+        rawHex: '0226EA070B0A080002F4014E1D',
+        deviceName: 'MIBFS',
+      ),
+    );
+    env.bleDataSource.emitReading(
+      BleScaleReading(
+        weightKg: 0.0,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 8, 0, 3),
+        isStabilized: true,
+        isImpedanceCompleted: false,
+        weightRemoved: true,
+        rawHex: '02A0EA070B0A080003FDFF0000',
+        deviceName: 'MIBFS',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(env.soundService.playCount, 1);
 
     final saved = await env.container
         .read(measurementRepositoryProvider)
@@ -176,12 +220,8 @@ void main() {
         .read(userRepositoryProvider)
         .upsertUser(WidgetTestEnv.sampleUser());
 
+    // App starts on Live Capture -> starts scan immediately
     await env.pumpApp(tester);
-    expect(ble.startScanCount, 0);
-
-    // Enter Live Capture -> starts scan
-    await tester.tap(find.text('Live Capture').last);
-    await tester.pumpAndSettle();
     expect(ble.startScanCount, 1);
 
     // Leave Live Capture -> stops scan
@@ -235,5 +275,245 @@ void main() {
     expect(saved, hasLength(1));
     expect(saved.first.raw.impedanceOhm, isNull);
     expect(saved.first.raw.timestamp.year, greaterThanOrEqualTo(2020));
+  });
+
+  testWidgets(
+      'LiveCaptureScreen recovers from startScan BleException via Start Scan retry and tab re-entry',
+      (tester) async {
+    final ble = _ErrorInjectingBleDataSource()..failNextStartScan = true;
+    addTearDown(ble.dispose);
+
+    final env = await WidgetTestEnv.create(bleOverride: ble);
+    await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+    await env.pumpApp(tester);
+
+    // 1. Initial entry fails startScan() -> shows BLE Error banner and keeps Start Scan enabled
+    await tester.tap(find.text('Live Capture').last);
+    await tester.pumpAndSettle();
+
+    expect(ble.startScanCount, 1);
+    expect(find.textContaining('BLE Error:'), findsOneWidget);
+    final startBtn = tester.widget<FilledButton>(
+      find.byKey(const ValueKey<String>('live_start_scan_btn')),
+    );
+    expect(startBtn.onPressed, isNotNull);
+
+    // 2. Tap Start Scan after clearing failure -> retries and clears BLE Error
+    ble.failNextStartScan = false;
+    final startBtnFinder = find.byKey(const ValueKey<String>('live_start_scan_btn'));
+    await tester.ensureVisible(startBtnFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(startBtnFinder);
+    await tester.pumpAndSettle();
+
+    expect(ble.startScanCount, 2);
+    expect(find.textContaining('BLE Error:'), findsNothing);
+    expect(find.text('Scanning for Xiaomi Scale...'), findsOneWidget);
+
+    // 3. Mid-scan adapter error -> shows fallback BLE Error banner
+    ble.emitConnectionState(BleConnectionState.error);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('BLE Error: Bluetooth adapter is off or scan failed.'),
+      findsOneWidget,
+    );
+
+    // 4. Switch to Dashboard and back -> re-entry clears stale error
+    await tester.tap(find.text('Dashboard').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Live Capture').last);
+    await tester.pumpAndSettle();
+
+    expect(ble.startScanCount, 3);
+    expect(find.textContaining('BLE Error:'), findsNothing);
+    expect(find.text('Scanning for Xiaomi Scale...'), findsOneWidget);
+  });
+
+  testWidgets(
+      'LiveCaptureScreen preserves stabilized weight and impedance when weightRemoved frame arrives',
+      (tester) async {
+    final ble = _ErrorInjectingBleDataSource();
+    addTearDown(ble.dispose);
+
+    final env = await WidgetTestEnv.create(bleOverride: ble);
+    await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+    await env.pumpApp(tester);
+
+    await tester.tap(find.text('Live Capture').last);
+    await tester.pumpAndSettle();
+
+    // Stabilized reading with impedance
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 75.9,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 8, 0),
+        isStabilized: true,
+        isImpedanceCompleted: true,
+        weightRemoved: false,
+        impedanceOhm: 500,
+        rawHex: '0226EA070B0A080000F4014E1D',
+        deviceName: 'MIBFS',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('75.9'), findsOneWidget);
+    expect(find.text('Impedance: 500 Ω'), findsOneWidget);
+
+    // Step off -> weightRemoved with 0.0 kg and null impedance must NOT overwrite dial/chips
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 0.0,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 8, 0, 2),
+        isStabilized: true,
+        isImpedanceCompleted: false,
+        weightRemoved: true,
+        impedanceOhm: null,
+        rawHex: '02A0EA070B0A080002FDFF0000',
+        deviceName: 'MIBFS',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('75.9'), findsOneWidget);
+    expect(find.text('Impedance: 500 Ω'), findsOneWidget);
+    expect(find.text('0.0'), findsNothing);
+  });
+
+  testWidgets(
+      'LiveCaptureScreen opens Scale Bindkey dialog, validates input, and saves normalized ScaleConfig',
+      (tester) async {
+    final env = await WidgetTestEnv.create();
+    await env.pumpApp(tester);
+
+    await tester.tap(find.text('Live Capture').last);
+    await tester.pumpAndSettle();
+
+    // Open Scale Setup dialog from AppBar action button
+    await tester.tap(find.byKey(const ValueKey<String>('live_scale_setup_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scale Setup & BLE Bindkey'), findsOneWidget);
+
+    // Invalid short bindkey & invalid MAC should fail validation
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('scale_mac_field')),
+      'BAD-MAC',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('scale_bindkey_field')),
+      '1234',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('scale_save_button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Enter valid MAC (XX:XX:XX:XX:XX:XX) or leave blank'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Bindkey must be 32 hexadecimal characters'),
+      findsOneWidget,
+    );
+
+    // Enter valid public test vector MAC + bindkey with mixed case/spaces
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('scale_mac_field')),
+      '8c-d0-b2-f6-be-ef',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('scale_bindkey_field')),
+      '0728 974D 657A 4B60 964C 1B16 77F3 5F7C',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('scale_save_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scale bindkey saved'), findsOneWidget);
+
+    final configs =
+        await env.container.read(scaleConfigRepositoryProvider).getAllConfigs();
+    expect(configs, hasLength(1));
+    expect(configs.single.macAddress, '8C:D0:B2:F6:BE:EF');
+    expect(configs.single.bindkeyHex, '0728974d657a4b60964c1b1677f35f7c');
+    expect(find.textContaining('8C:D0:B2:F6:BE:EF'), findsOneWidget);
+  });
+
+  testWidgets(
+      'LiveCaptureScreen suppresses completion sound on no-profile, BLE error, <=0 weight, and muted toggle',
+      (tester) async {
+    final ble = _ErrorInjectingBleDataSource();
+    addTearDown(ble.dispose);
+
+    final env = await WidgetTestEnv.create(bleOverride: ble);
+    await env.pumpApp(tester);
+
+    await tester.tap(find.text('Live Capture').last);
+    await tester.pumpAndSettle();
+
+    // 1. No active profile -> completed reading does not save or play sound
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 70.0,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 8, 0),
+        isStabilized: true,
+        isImpedanceCompleted: true,
+        weightRemoved: false,
+        impedanceOhm: 480,
+        rawHex: '0226',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(env.soundService.playCount, 0);
+
+    // 2. BLE error and <=0 weight -> no sound
+    ble.emitError(Exception('Adapter off'));
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 0.0,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 8, 1),
+        isStabilized: true,
+        isImpedanceCompleted: true,
+        weightRemoved: false,
+        rawHex: '0226',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(env.soundService.playCount, 0);
+
+    // 3. Create profile, mute sound via AppBar toggle, then complete weigh-in -> playCount stays 0
+    await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+    await tester.pumpAndSettle();
+
+    final toggleBtn = find.byKey(const ValueKey<String>('live_sound_toggle_btn'));
+    expect(toggleBtn, findsOneWidget);
+    expect(find.byIcon(Icons.volume_up_outlined), findsOneWidget);
+    await tester.tap(toggleBtn);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.volume_off_outlined), findsOneWidget);
+
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 71.2,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 8, 5),
+        isStabilized: true,
+        isImpedanceCompleted: true,
+        weightRemoved: false,
+        impedanceOhm: 490,
+        rawHex: '0226',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Saved for Alex'), findsOneWidget);
+    expect(env.soundService.playCount, 0);
   });
 }

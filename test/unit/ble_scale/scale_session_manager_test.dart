@@ -228,5 +228,108 @@ void main() {
       expect(completed, isEmpty);
       await sub.cancel();
     });
+
+    test(
+      'emits weight-only completed reading when weightRemoved arrives before impedanceTimeout',
+      () async {
+        final manager = ScaleSessionManager(
+          impedanceTimeout: const Duration(seconds: 5),
+        );
+        final states = <ScaleSessionState>[];
+        final completed = <BleScaleReading>[];
+        final stateSub = manager.stateStream.listen(states.add);
+        final completedSub = manager.completedReadings.listen(completed.add);
+
+        manager.processReading(
+          makeReading(
+            weightKg: 71.2,
+            isStabilized: true,
+            isImpedanceCompleted: false,
+          ),
+        );
+        await pumpEventQueue();
+        expect(manager.currentState, ScaleSessionState.measuringImpedance);
+        expect(completed, isEmpty);
+
+        // User steps off early -> cancels 5s timer, emits weight-only reading,
+        // then transitions to weightRemoved.
+        manager.processReading(
+          makeReading(
+            weightKg: 71.2,
+            isStabilized: true,
+            isImpedanceCompleted: false,
+            weightRemoved: true,
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(completed, hasLength(1));
+        expect(completed.single.weightKg, closeTo(71.2, 0.001));
+        expect(completed.single.isImpedanceCompleted, isFalse);
+        expect(completed.single.impedanceOhm, isNull);
+        expect(states, <ScaleSessionState>[
+          ScaleSessionState.measuringImpedance,
+          ScaleSessionState.completed,
+          ScaleSessionState.weightRemoved,
+        ]);
+
+        await stateSub.cancel();
+        await completedSub.cancel();
+        await manager.dispose();
+      },
+    );
+
+    test(
+      'deduplicates readings within cooldown when packet timestamp ticks by +1s or +200ms',
+      () async {
+        var now = DateTime.utc(2026, 11, 17, 10, 0, 0);
+        final manager = ScaleSessionManager(
+          deduplicationCooldown: const Duration(seconds: 10),
+          clock: () => now,
+        );
+        final completed = <BleScaleReading>[];
+        final sub = manager.completedReadings.listen(completed.add);
+
+        manager.processReading(
+          makeReading(
+            weightKg: 70.0,
+            isStabilized: true,
+            isImpedanceCompleted: true,
+            impedanceOhm: 500,
+            timestamp: t0,
+          ),
+        );
+
+        // +200ms (e.g., fallbackNow drift) within cooldown -> deduplicated
+        now = now.add(const Duration(milliseconds: 200));
+        manager.processReading(
+          makeReading(
+            weightKg: 70.0,
+            isStabilized: true,
+            isImpedanceCompleted: true,
+            impedanceOhm: 500,
+            timestamp: t0.add(const Duration(milliseconds: 200)),
+          ),
+        );
+
+        // +1s scale RTC tick within cooldown -> deduplicated
+        now = now.add(const Duration(seconds: 1));
+        manager.processReading(
+          makeReading(
+            weightKg: 70.0,
+            isStabilized: true,
+            isImpedanceCompleted: true,
+            impedanceOhm: 500,
+            timestamp: t0.add(const Duration(seconds: 1)),
+          ),
+        );
+
+        await pumpEventQueue();
+        expect(completed, hasLength(1));
+
+        await sub.cancel();
+        await manager.dispose();
+      },
+    );
   });
 }
