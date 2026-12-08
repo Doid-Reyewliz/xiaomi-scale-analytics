@@ -157,3 +157,20 @@
 - `Future<File> generatePdfDashboard({required int userId, required DateTime start, required DateTime end, required ReportPeriod period});`
 - `Future<void> shareFile(File file, {String? subject});`
 - `Future<String?> saveToFiles(File file);`
+
+
+---
+
+## Post-M6 Enhancements & Device Verification Log
+
+- **Xiaomi Scale S400 (`0xFE95` MiBeacon v5 AES-128-CCM):** Added encrypted packet decryption (`MiBeaconDecryptor`, `MiBeaconScaleParser`), `ScaleConfigs` table (Drift v3), and Scale Bindkey UI dialog; verified with live barefoot weigh-in on Pixel 10 Pro.
+- **Audible Completion Cue:** Added native Android `ToneGenerator` MethodChannel (`ScaleCompletionSoundService`) with persisted mute/unmute toggle.
+- **Android Health Connect (`connect-client:1.1.0`):**
+  - Automatic post-weigh-in upload + 30-day idempotent launch catch-up sync for Weight, Body Fat, Lean Body Mass, Bone Mass, Body Water Mass, and BMR.
+  - Daily **Steps** (`StepsRecord`) and **Sleep** (`SleepSessionRecord`) import surfaced on Dashboard (8th card), Export preview, CSV (`Steps`, `Sleep (hrs)`), and single-page A4 PDF dashboard.
+- **Material 3 Expressive & Android 17 Frosted Glass:** Live-reactive Android 12+ Material You palette (`system_accent1/2/3_500`, `DynamicSchemeVariant.expressive`), Light/Dark adaptive themes, Floating Frosted-Glass Expanding-Pill Navigation Bar (`NavigationRail` on wide screens), compact 2×4 Dashboard grid, rounded Legend tooltips on `fl_chart`, and Google-style Frosted Glass adaptive + monochrome launcher icon.
+- **Persistence, History & Architecture:**
+  - Drift v4 `AppSettings` table (active profile, sound, `kg`/`lb`, theme mode, `Auto`/`EN`/`RU` locale).
+  - Local-time week/month boundaries with full WoW/MoM recalculation on delete, profile reassignment, manual entry, backdated entry, or profile biometric edits.
+  - Multi-user weight auto-matching (`MultiUserMatcher`) and `LiveCaptureController` Riverpod Notifier decomposition.
+  - JSON Backup & Restore UI with opt-in `Include scale bindkeys` checkbox (unchecked by default) and GitHub Actions CI (`.github/workflows/ci.yml`).
