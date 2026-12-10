@@ -259,9 +259,15 @@ class LiveCaptureController extends Notifier<LiveCaptureState> {
   Future<void> toggleSound() async {
     final current =
         ref.read(appSettingsProvider).asData?.value ?? AppSettingsData.defaults;
+    final nextEnabled = !current.soundEnabled;
     await ref
         .read(appSettingsRepositoryProvider)
-        .setSoundEnabled(!current.soundEnabled);
+        .setSoundEnabled(nextEnabled);
+    if (nextEnabled && !_disposed && ref.mounted) {
+      unawaited(
+        ref.read(scaleCompletionSoundServiceProvider).playCompletionSound(),
+      );
+    }
   }
 
   Future<void> _saveReading(BleScaleReading reading) async {
@@ -320,8 +326,17 @@ class LiveCaptureController extends Notifier<LiveCaptureState> {
         saveNotice: baseNotice,
       );
 
-      final soundEnabled =
-          ref.read(appSettingsProvider).asData?.value.soundEnabled ?? true;
+      var soundEnabled =
+          ref.read(appSettingsProvider).asData?.value.soundEnabled;
+      if (soundEnabled == null) {
+        try {
+          soundEnabled =
+              (await ref.read(appSettingsRepositoryProvider).getSettings())
+                  .soundEnabled;
+        } catch (_) {
+          soundEnabled = true;
+        }
+      }
       if (soundEnabled) {
         unawaited(
           ref.read(scaleCompletionSoundServiceProvider).playCompletionSound(),

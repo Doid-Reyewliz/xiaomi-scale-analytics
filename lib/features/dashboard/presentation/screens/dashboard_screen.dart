@@ -330,17 +330,17 @@ class _DashboardContent extends ConsumerWidget {
         final columns = width >= 900
             ? 4
             : (width >= 600 ? 3 : (width >= 300 ? 2 : 1));
-        const horizontalPadding = 12.0;
-        const gap = 8.0;
+        const horizontalPadding = 16.0;
+        const gap = 12.0;
         final cardWidth =
             (width - horizontalPadding * 2 - (columns - 1) * gap) / columns;
 
         return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            10,
+            12,
             horizontalPadding,
-            MediaQuery.paddingOf(context).bottom + 20,
+            MediaQuery.paddingOf(context).bottom + 28,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -352,7 +352,7 @@ class _DashboardContent extends ConsumerWidget {
                 isWeightOnly: isWeightOnly,
                 settings: settings,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               Wrap(
                 spacing: gap,
                 runSpacing: gap,
@@ -396,9 +396,12 @@ class _HeroWeightCard extends StatelessWidget {
         '${diffToGoal >= 0 ? '+' : ''}${diffToGoal.toStringAsFixed(1)} ${settings.weightUnitLabel} ${l10n.vsGoal}';
 
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+      ),
       color: colorScheme.primaryContainer.withValues(alpha: 0.45),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -412,11 +415,11 @@ class _HeroWeightCard extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         l10n.latestWeight,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
@@ -424,37 +427,47 @@ class _HeroWeightCard extends StatelessWidget {
                           settings.formatWeight(weightKg),
                           style: Theme.of(context)
                               .textTheme
-                              .headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
+                              .displaySmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Flexible(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
                       Text(
                         l10n.sevenDayDelta,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         deltaText,
                         key: const ValueKey<String>('dashboard_7d_delta'),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w700,
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         diffText,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
+                              fontSize: 12.5,
                               color: colorScheme.onSurfaceVariant,
                             ),
                         maxLines: 1,
@@ -466,10 +479,10 @@ class _HeroWeightCard extends StatelessWidget {
               ],
             ),
             if (isWeightOnly) ...<Widget>[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Chip(
                 visualDensity: VisualDensity.compact,
-                avatar: const Icon(Icons.info_outline, size: 15),
+                avatar: const Icon(Icons.info_outline, size: 16),
                 label: Text(l10n.weightOnlyEstimated),
               ),
             ],
@@ -507,7 +520,7 @@ class _TodayActivityCard extends StatelessWidget {
     return Card(
       key: const ValueKey<String>('dashboard_today_activity_card'),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         side: BorderSide(
           color: colorScheme.outlineVariant.withValues(alpha: 0.55),
         ),
@@ -515,75 +528,83 @@ class _TodayActivityCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      l10n.metricTodayActivity,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 132),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        l10n.metricTodayActivity,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1.5,
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.tertiary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        l10n.todayTag,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontSize: 11.5,
+                              color: colorScheme.tertiary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.tertiary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      l10n.todayTag,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            color: colorScheme.tertiary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                valueText,
-                style: (hasAny
-                        ? Theme.of(context).textTheme.titleLarge
-                        : Theme.of(context).textTheme.titleSmall)
-                    ?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: hasAny ? null : colorScheme.primary,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 7),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 4.5,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    colorScheme.tertiary,
+                  ],
+                ),
+                const SizedBox(height: 12),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    valueText,
+                    style: (hasAny
+                            ? Theme.of(context).textTheme.headlineMedium
+                            : Theme.of(context).textTheme.titleMedium)
+                        ?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: hasAny ? null : colorScheme.primary,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                    maxLines: 1,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7,
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      colorScheme.tertiary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

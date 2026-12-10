@@ -515,5 +515,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved for Alex'), findsOneWidget);
     expect(env.soundService.playCount, 0);
+
+    // 4. Unmute sound via AppBar toggle -> plays confirmation chime
+    await tester.tap(toggleBtn);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.volume_up_outlined), findsOneWidget);
+    expect(env.soundService.playCount, 1);
   });
 }

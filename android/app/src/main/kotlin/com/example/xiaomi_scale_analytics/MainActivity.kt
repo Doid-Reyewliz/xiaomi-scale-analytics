@@ -2,12 +2,19 @@ package com.example.xiaomi_scale_analytics
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -56,9 +63,10 @@ class MainActivity : FlutterFragmentActivity() {
     private val isoDateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
 
     private var activeToneGenerator: ToneGenerator? = null
+    private var activeAudioTrack: AudioTrack? = null
+    private val completionChimePcm: ShortArray by lazy { generateCompletionChimePcm() }
     private val releaseRunnable = Runnable {
-        activeToneGenerator?.release()
-        activeToneGenerator = null
+        releaseActiveAudio()
     }
 
     private val healthPermissions: Set<String> = setOf(
@@ -549,44 +557,144 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private fun releaseActiveAudio() {
+        try {
+            activeAudioTrack?.let { track ->
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop()
+                }
+                track.release()
+            }
+        } catch (_: RuntimeException) {
+            // Ignore AudioTrack teardown errors.
+        } finally {
+            activeAudioTrack = null
+        }
+        try {
+            activeToneGenerator?.release()
+        } catch (_: RuntimeException) {
+            // Ignore ToneGenerator teardown errors.
+        } finally {
+            activeToneGenerator = null
+        }
+    }
+
+    private fun generateCompletionChimePcm(): ShortArray {
+        val sampleRate = 44100
+        val leadInSamples = (sampleRate * 0.045).toInt()
+        val note1Samples = (sampleRate * 0.135).toInt()
+        val gapSamples = (sampleRate * 0.025).toInt()
+        val note2Samples = (sampleRate * 0.270).toInt()
+        val tailSamples = (sampleRate * 0.080).toInt()
+        val totalSamples = leadInSamples + note1Samples + gapSamples + note2Samples + tailSamples
+        val pcm = ShortArray(totalSamples)
+
+        fun renderNote(start: Int, length: Int, freqHz: Double, amplitude: Double) {
+            val attackSamples = (sampleRate * 0.008).toInt().coerceAtLeast(1)
+            val releaseSamples = (sampleRate * 0.035).toInt().coerceAtLeast(1)
+            for (i in 0 until length) {
+                val t = i.toDouble() / sampleRate
+                val attack = if (i < attackSamples) i.toDouble() / attackSamples else 1.0
+                val release = if (i > length - releaseSamples) {
+                    (length - i).toDouble() / releaseSamples
+                } else {
+                    1.0
+                }
+                val decay = exp(-4.2 * t)
+                val envelope = attack * release * (0.35 + 0.65 * decay)
+                val fundamental = sin(2.0 * PI * freqHz * t)
+                val harmonic = 0.22 * sin(2.0 * PI * (freqHz * 2.0) * t)
+                val sample = ((fundamental + harmonic) / 1.22) * amplitude * envelope
+                pcm[start + i] = (sample * Short.MAX_VALUE).toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                    .toShort()
+            }
+        }
+
+        // Crisp two-tone rising chime: A5 (880 Hz) -> E6 (1318.5 Hz)
+        renderNote(leadInSamples, note1Samples, 880.0, 0.85)
+        renderNote(leadInSamples + note1Samples + gapSamples, note2Samples, 1318.51, 0.92)
+        return pcm
+    }
+
     private fun playCompletionTone(): Boolean {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return false
 
-        val streamAndVolume = when {
-            audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
-                audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION) > 0 ->
-                AudioManager.STREAM_NOTIFICATION to 85
-            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) > 0 ->
-                AudioManager.STREAM_MUSIC to 80
-            else -> return false
+        val musicVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val notifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+        val ringerNormal = audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL
+
+        val usageAndStream = when {
+            musicVol > 0 ->
+                AudioAttributes.USAGE_MEDIA to AudioManager.STREAM_MUSIC
+            ringerNormal && notifVol > 0 ->
+                AudioAttributes.USAGE_NOTIFICATION_EVENT to AudioManager.STREAM_NOTIFICATION
+            else -> {
+                Log.d("ScaleSound", "Muted: musicVol=$musicVol notifVol=$notifVol ringer=${audioManager.ringerMode}")
+                return false
+            }
         }
 
         mainHandler.removeCallbacks(releaseRunnable)
-        activeToneGenerator?.release()
-        activeToneGenerator = null
+        releaseActiveAudio()
 
+        // Primary: modern AudioTrack PCM chime (reliable on Android 14–17 / Pixel hardware)
+        try {
+            val pcm = completionChimePcm
+            val attributes = AudioAttributes.Builder()
+                .setUsage(usageAndStream.first)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val format = AudioFormat.Builder()
+                .setSampleRate(44100)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(attributes)
+                .setAudioFormat(format)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(pcm.size * 2)
+                .build()
+            if (track.state != AudioTrack.STATE_UNINITIALIZED) {
+                val written = track.write(pcm, 0, pcm.size)
+                if (written > 0 && track.state == AudioTrack.STATE_INITIALIZED) {
+                    track.play()
+                    activeAudioTrack = track
+                    mainHandler.postDelayed(releaseRunnable, 1200L)
+                    Log.d("ScaleSound", "Played AudioTrack chime (usage=${usageAndStream.first}, frames=$written)")
+                    return true
+                }
+            }
+            track.release()
+        } catch (e: RuntimeException) {
+            Log.w("ScaleSound", "AudioTrack chime failed, falling back to ToneGenerator: ${e.message}")
+            releaseActiveAudio()
+        }
+
+        // Fallback: legacy ToneGenerator
         return try {
-            val generator = ToneGenerator(streamAndVolume.first, streamAndVolume.second)
-            val started = generator.startTone(ToneGenerator.TONE_PROP_ACK, 250)
+            val generator = ToneGenerator(usageAndStream.second, 95)
+            val started = generator.startTone(ToneGenerator.TONE_PROP_BEEP2, 320)
             if (started) {
                 activeToneGenerator = generator
-                mainHandler.postDelayed(releaseRunnable, 450L)
+                mainHandler.postDelayed(releaseRunnable, 900L)
+                Log.d("ScaleSound", "Played fallback ToneGenerator beep (stream=${usageAndStream.second})")
             } else {
                 generator.release()
             }
             started
-        } catch (_: RuntimeException) {
-            activeToneGenerator?.release()
-            activeToneGenerator = null
+        } catch (e: RuntimeException) {
+            Log.w("ScaleSound", "ToneGenerator fallback failed: ${e.message}")
+            releaseActiveAudio()
             false
         }
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(releaseRunnable)
-        activeToneGenerator?.release()
-        activeToneGenerator = null
+        releaseActiveAudio()
         activityScope.cancel()
         super.onDestroy()
     }
