@@ -1,7 +1,7 @@
 name: xiaomi_scale_analytics
 description: Offline-first Xiaomi BLE scale analytics and body composition tracking app.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.14.0

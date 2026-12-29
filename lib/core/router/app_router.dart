@@ -28,8 +28,8 @@ final activeRouteProvider = NotifierProvider<ActiveRouteNotifier, String>(
   ActiveRouteNotifier.new,
 );
 
-/// Provides the application [GoRouter] with a 5-tab Material 3 [NavigationBar]
-/// shell and safe error fallback for unknown routes.
+/// Provides the application [GoRouter] with a 5-tab Material 3 Expressive
+/// shell, spring-bounce branch transitions, and safe unknown-route fallback.
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/live-capture',
@@ -65,7 +65,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ),
     routes: <RouteBase>[
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (context, navigationShell, children) {
+          return _BounceBranchContainer(
+            currentIndex: navigationShell.currentIndex,
+            children: children,
+          );
+        },
         builder: (context, state, navigationShell) {
           return _AppShellScaffold(navigationShell: navigationShell);
         },
@@ -129,6 +135,141 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+/// Preserves all [StatefulShellBranch] navigator states while animating tab
+/// switches with an expressive directional spring-bounce slide, subtle scale
+/// pop, and crisp cross-fade (respecting `MediaQuery.disableAnimationsOf`).
+class _BounceBranchContainer extends StatefulWidget {
+  const _BounceBranchContainer({
+    required this.currentIndex,
+    required this.children,
+  });
+
+  final int currentIndex;
+  final List<Widget> children;
+
+  @override
+  State<_BounceBranchContainer> createState() => _BounceBranchContainerState();
+}
+
+class _BounceBranchContainerState extends State<_BounceBranchContainer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  int? _previousIndex;
+  int _direction = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+      value: 1.0,
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && _previousIndex != null) {
+          if (mounted) {
+            setState(() => _previousIndex = null);
+          }
+        }
+      });
+  }
+
+  @override
+  void didUpdateWidget(covariant _BounceBranchContainer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      final reducedMotion = MediaQuery.disableAnimationsOf(context);
+      _direction = widget.currentIndex > oldWidget.currentIndex ? 1 : -1;
+      if (reducedMotion) {
+        _previousIndex = null;
+        _controller.value = 1.0;
+      } else {
+        _previousIndex = oldWidget.currentIndex;
+        _controller.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final isAnimating = !reducedMotion && _controller.isAnimating;
+        final enterSlide = CurvedAnimation(
+          parent: _controller,
+          curve: Curves.easeOutBack,
+        );
+        final enterScale = CurvedAnimation(
+          parent: _controller,
+          curve: Curves.easeOutBack,
+        );
+        final enterOpacity = CurvedAnimation(
+          parent: _controller,
+          curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
+        );
+        final exitProgress = CurvedAnimation(
+          parent: _controller,
+          curve: const Interval(0.0, 0.45, curve: Curves.easeInCubic),
+        );
+
+        return Stack(
+          fit: StackFit.expand,
+          children: List<Widget>.generate(widget.children.length, (index) {
+            final isCurrent = index == widget.currentIndex;
+            final isExiting = isAnimating && index == _previousIndex;
+            final isVisible = isCurrent || isExiting;
+
+            Widget child = widget.children[index];
+
+            if (isCurrent && isAnimating) {
+              final dx = _direction * 0.055 * (1.0 - enterSlide.value);
+              final scale = 0.965 + 0.035 * enterScale.value;
+              child = Opacity(
+                opacity: enterOpacity.value.clamp(0.0, 1.0),
+                child: FractionalTranslation(
+                  translation: Offset(dx, 0.0),
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.center,
+                    child: child,
+                  ),
+                ),
+              );
+            } else if (isExiting) {
+              final dx = -_direction * 0.03 * exitProgress.value;
+              child = IgnorePointer(
+                child: Opacity(
+                  opacity: (1.0 - exitProgress.value).clamp(0.0, 1.0),
+                  child: FractionalTranslation(
+                    translation: Offset(dx, 0.0),
+                    child: child,
+                  ),
+                ),
+              );
+            }
+
+            return Offstage(
+              offstage: !isVisible,
+              child: TickerMode(
+                enabled: isVisible,
+                child: child,
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+}
 
 class _AppShellScaffold extends StatelessWidget {
   const _AppShellScaffold({required this.navigationShell});
@@ -243,7 +384,7 @@ class _AppShellScaffold extends StatelessWidget {
 
 /// Material 3 Expressive floating stadium-pill toolbar navigation bar
 /// matching `HorizontalFloatingToolbar` (`surfaceContainerHigh`, zero border,
-/// subtle tonal shadow, expanded `secondaryContainer` pill on active tab).
+/// subtle tonal shadow, spring-bounce expanded `secondaryContainer` pill).
 class _FloatingExpressiveNavBar extends StatelessWidget {
   const _FloatingExpressiveNavBar({
     required this.selectedIndex,
@@ -262,9 +403,6 @@ class _FloatingExpressiveNavBar extends StatelessWidget {
     final scrimBg = Theme.of(context).scaffoldBackgroundColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final animDuration = reducedMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -304,92 +442,22 @@ class _FloatingExpressiveNavBar extends StatelessWidget {
                     ) {
                       final dest = destinations[index];
                       final selected = index == selectedIndex;
-                      final fgColor = selected
-                          ? colorScheme.onSecondaryContainer
-                          : colorScheme.onSurfaceVariant;
 
-                      final Widget tabContent = Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: selected ? 14 : 9,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Icon(
-                              selected ? dest.selectedIcon : dest.icon,
-                              size: selected ? 20 : 22,
-                              color: fgColor,
-                            ),
-                            if (selected) ...<Widget>[
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  dest.label,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelLarge
-                                      ?.copyWith(
-                                        fontSize: 12.5,
-                                        height: 1.1,
-                                        letterSpacing: -0.1,
-                                        fontWeight: FontWeight.w700,
-                                        color: fgColor,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-
-                      final Widget tabBody = Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          key: ValueKey<String>('nav_tab_$index'),
-                          customBorder: const StadiumBorder(),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            onSelected(index);
-                          },
-                          child: AnimatedContainer(
-                            duration: animDuration,
-                            curve: Curves.easeOutCubic,
-                            height: double.infinity,
-                            constraints: const BoxConstraints(minWidth: 42),
-                            decoration: ShapeDecoration(
-                              color: selected
-                                  ? colorScheme.secondaryContainer
-                                  : Colors.transparent,
-                              shape: const StadiumBorder(),
-                            ),
-                            child: reducedMotion
-                                ? tabContent
-                                : AnimatedSize(
-                                    duration: animDuration,
-                                    curve: Curves.easeOutCubic,
-                                    alignment: Alignment.center,
-                                    child: tabContent,
-                                  ),
-                          ),
-                        ),
-                      );
-
-                      final Widget wrapped = Semantics(
+                      final Widget tab = _BounceNavTab(
+                        index: index,
+                        total: destinations.length,
+                        icon: dest.icon,
+                        selectedIcon: dest.selectedIcon,
+                        label: dest.label,
                         selected: selected,
-                        button: true,
-                        label:
-                            '${dest.label}\nTab ${index + 1} of ${destinations.length}',
-                        child: Tooltip(
-                          message: dest.label,
-                          child: tabBody,
-                        ),
+                        reducedMotion: reducedMotion,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onSelected(index);
+                        },
                       );
 
-                      return selected ? Flexible(child: wrapped) : wrapped;
+                      return selected ? Flexible(child: tab) : tab;
                     }),
                   ),
                 ),
@@ -397,6 +465,162 @@ class _FloatingExpressiveNavBar extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _BounceNavTab extends StatefulWidget {
+  const _BounceNavTab({
+    required this.index,
+    required this.total,
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.reducedMotion,
+    required this.onTap,
+  });
+
+  final int index;
+  final int total;
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final bool reducedMotion;
+  final VoidCallback onTap;
+
+  @override
+  State<_BounceNavTab> createState() => _BounceNavTabState();
+}
+
+class _BounceNavTabState extends State<_BounceNavTab> {
+  bool _pressed = false;
+  int _selectPulse = 0;
+
+  @override
+  void didUpdateWidget(covariant _BounceNavTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.selected && widget.selected) {
+      _selectPulse++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final fgColor = widget.selected
+        ? colorScheme.onSecondaryContainer
+        : colorScheme.onSurfaceVariant;
+    final reducedMotion = widget.reducedMotion;
+    final colorDuration =
+        reducedMotion ? Duration.zero : const Duration(milliseconds: 240);
+    final bounceDuration =
+        reducedMotion ? Duration.zero : const Duration(milliseconds: 340);
+
+    final Widget iconWidget = Icon(
+      widget.selected ? widget.selectedIcon : widget.icon,
+      size: widget.selected ? 20 : 22,
+      color: fgColor,
+    );
+
+    final Widget bouncedIcon = reducedMotion || !widget.selected
+        ? iconWidget
+        : TweenAnimationBuilder<double>(
+            key: ValueKey<int>(_selectPulse),
+            tween: Tween<double>(begin: 0.72, end: 1.0),
+            duration: const Duration(milliseconds: 360),
+            curve: Curves.easeOutBack,
+            builder: (context, scale, child) {
+              return Transform.scale(scale: scale, child: child);
+            },
+            child: iconWidget,
+          );
+
+    final Widget tabContent = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.selected ? 14 : 9,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          bouncedIcon,
+          if (widget.selected) ...<Widget>[
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontSize: 12.5,
+                      height: 1.1,
+                      letterSpacing: -0.1,
+                      fontWeight: FontWeight.w700,
+                      color: fgColor,
+                    ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final Widget pillBody = AnimatedScale(
+      scale: (!reducedMotion && _pressed) ? 0.90 : 1.0,
+      duration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutBack,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey<String>('nav_tab_${widget.index}'),
+          customBorder: const StadiumBorder(),
+          onTapDown: (_) {
+            if (!reducedMotion && mounted) setState(() => _pressed = true);
+          },
+          onTapUp: (_) {
+            if (_pressed && mounted) setState(() => _pressed = false);
+          },
+          onTapCancel: () {
+            if (_pressed && mounted) setState(() => _pressed = false);
+          },
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: colorDuration,
+            curve: Curves.easeOutCubic,
+            height: double.infinity,
+            constraints: const BoxConstraints(minWidth: 42),
+            decoration: ShapeDecoration(
+              color: widget.selected
+                  ? colorScheme.secondaryContainer
+                  : Colors.transparent,
+              shape: const StadiumBorder(),
+            ),
+            child: reducedMotion
+                ? tabContent
+                : AnimatedSize(
+                    duration: bounceDuration,
+                    curve: Curves.easeOutBack,
+                    alignment: Alignment.center,
+                    child: tabContent,
+                  ),
+          ),
+        ),
+      ),
+    );
+
+    return Semantics(
+      selected: widget.selected,
+      button: true,
+      label: '${widget.label}\nTab ${widget.index + 1} of ${widget.total}',
+      child: Tooltip(
+        message: widget.label,
+        child: pillBody,
       ),
     );
   }

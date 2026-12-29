@@ -41,6 +41,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Tab navigation handles rapid switches and reduced motion cleanly',
+      (tester) async {
+    final env = await WidgetTestEnv.create();
+    await env.pumpApp(
+      tester,
+      mediaQueryData: const MediaQueryData(disableAnimations: true),
+    );
+
+    for (final label in const <String>[
+      'Dashboard',
+      'Analytics',
+      'Export',
+      'Profile',
+      'Live Capture',
+    ]) {
+      await tester.tap(find.byTooltip(label).last);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Live Capture'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ProfileScreen validates form, creates, edits, and switches profiles',
       (tester) async {
     final env = await WidgetTestEnv.create();
