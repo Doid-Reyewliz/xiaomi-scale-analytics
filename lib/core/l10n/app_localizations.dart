@@ -208,6 +208,14 @@ class AppLocalizations {
   String allProfilesCount(int n) =>
       isRu ? 'Все профили ($n)' : 'All Profiles ($n)';
   String get addProfile => isRu ? 'Добавить профиль' : 'Add Profile';
+  String get uploadAvatar => isRu ? 'Загрузить фото' : 'Upload Photo';
+  String get changeAvatar => isRu ? 'Сменить фото' : 'Change Photo';
+  String get removeAvatar => isRu ? 'Удалить фото' : 'Remove Photo';
+  String get avatarUpdated => isRu ? 'Аватар обновлён' : 'Avatar updated';
+  String get avatarRemoved => isRu ? 'Аватар удалён' : 'Avatar removed';
+  String get avatarPickerUnavailable => isRu
+      ? 'Выбор фото доступен на Android-устройствах'
+      : 'Photo picker is only available on Android devices';
 
   // History & Manual Entry
   String get historyTitle => isRu ? 'История измерений' : 'Measurement History';

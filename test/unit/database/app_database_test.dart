@@ -268,7 +268,7 @@ void main() {
       final userVersionRow = await upgradedDb
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersionRow.read<int>('user_version'), 4);
+      expect(userVersionRow.read<int>('user_version'), 5);
     });
 
     test('migrates v2 SQLite fixture to v3 preserving users/measurements and adding scale_configs', () async {
@@ -388,7 +388,7 @@ void main() {
       final userVersionRow = await upgradedDb
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersionRow.read<int>('user_version'), 4);
+      expect(userVersionRow.read<int>('user_version'), 5);
     });
   });
 }

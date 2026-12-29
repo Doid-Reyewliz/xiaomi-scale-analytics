@@ -1,9 +1,20 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/entities/user_profile.dart';
 import '../../../../core/domain/providers/core_providers.dart';
+
+const MethodChannel _avatarPickerChannel = MethodChannel(
+  'com.example.xiaomi_scale_analytics/avatar_picker',
+);
+
+/// Platform-backed avatar image picker returning a local file path or `null`
+/// when canceled. Overridable in widget tests.
+final avatarPickerProvider = Provider<Future<String?> Function()>((ref) {
+  return () => _avatarPickerChannel.invokeMethod<String>('pickAvatarImage');
+});
 
 /// Streams all persisted user profiles ordered by creation/id.
 final usersStreamProvider = StreamProvider<List<UserProfile>>((ref) {

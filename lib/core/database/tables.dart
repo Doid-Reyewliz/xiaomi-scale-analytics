@@ -8,6 +8,7 @@ class Users extends Table {
   DateTimeColumn get birthdate => dateTime()();
   RealColumn get heightCm => real()();
   RealColumn get targetWeightKg => real()();
+  TextColumn get avatarPath => text().nullable()();
 }
 
 /// Raw BLE measurements table.

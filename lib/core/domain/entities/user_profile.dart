@@ -9,6 +9,7 @@ class UserProfile {
     required this.birthdate,
     required this.heightCm,
     required this.targetWeightKg,
+    this.avatarPath,
   });
 
   final int? id;
@@ -17,6 +18,7 @@ class UserProfile {
   final DateTime birthdate;
   final double heightCm;
   final double targetWeightKg;
+  final String? avatarPath;
 
   UserProfile copyWith({
     int? id,
@@ -25,6 +27,8 @@ class UserProfile {
     DateTime? birthdate,
     double? heightCm,
     double? targetWeightKg,
+    String? avatarPath,
+    bool clearAvatar = false,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -33,6 +37,7 @@ class UserProfile {
       birthdate: birthdate ?? this.birthdate,
       heightCm: heightCm ?? this.heightCm,
       targetWeightKg: targetWeightKg ?? this.targetWeightKg,
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
     );
   }
 
@@ -45,10 +50,18 @@ class UserProfile {
         other.gender == gender &&
         other.birthdate == birthdate &&
         other.heightCm == heightCm &&
-        other.targetWeightKg == targetWeightKg;
+        other.targetWeightKg == targetWeightKg &&
+        other.avatarPath == avatarPath;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, gender, birthdate, heightCm, targetWeightKg);
+  int get hashCode => Object.hash(
+        id,
+        name,
+        gender,
+        birthdate,
+        heightCm,
+        targetWeightKg,
+        avatarPath,
+      );
 }

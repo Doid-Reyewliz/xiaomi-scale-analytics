@@ -1,8 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:xiaomi_scale_analytics/core/domain/providers/core_providers.dart';
+import 'package:xiaomi_scale_analytics/features/profile/presentation/providers/user_providers.dart';
 
 import 'widget_test_helpers.dart';
 
@@ -151,5 +155,56 @@ void main() {
     final commaUser = users!.firstWhere((u) => u.name == 'CommaUser');
     expect(commaUser.heightCm, closeTo(173.5, 0.01));
     expect(commaUser.targetWeightKg, closeTo(63.5, 0.01));
+  });
+
+  testWidgets('ProfileScreen uploads, persists, renders, and removes user avatar',
+      (tester) async {
+    // 1x1 valid transparent PNG written synchronously (safe inside FakeAsync).
+    final tmpDir = Directory.systemTemp.createTempSync('avatar_test_');
+    addTearDown(() {
+      if (tmpDir.existsSync()) {
+        tmpDir.deleteSync(recursive: true);
+      }
+    });
+    final avatarFile = File('${tmpDir.path}/picked_avatar.png');
+    final pngBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    avatarFile.writeAsBytesSync(pngBytes, flush: true);
+
+    final env = await WidgetTestEnv.create(
+      extraOverrides: [
+        avatarPickerProvider.overrideWithValue(() async => avatarFile.path),
+      ],
+    );
+    await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser(name: 'Alex'));
+
+    await env.pumpApp(tester);
+    await tester.tap(find.byTooltip('Profile').last);
+    await tester.pumpAndSettle();
+
+    // Tap hero avatar -> picks and persists avatar path
+    await tester.tap(find.byKey(const ValueKey<String>('profile_hero_avatar_btn')));
+    await tester.pumpAndSettle();
+
+    var users = await tester.runAsync(
+      () => env.container.read(userRepositoryProvider).watchUsers().first,
+    );
+    expect(users!.first.avatarPath, avatarFile.path);
+    expect(find.byType(Image), findsWidgets);
+
+    // Tap hero avatar again -> opens bottom sheet with Change / Remove options
+    await tester.tap(find.byKey(const ValueKey<String>('profile_hero_avatar_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('avatar_sheet_remove_btn')));
+    await tester.pumpAndSettle();
+
+    users = await tester.runAsync(
+      () => env.container.read(userRepositoryProvider).watchUsers().first,
+    );
+    expect(users!.first.avatarPath, isNull);
+    expect(tester.takeException(), isNull);
   });
 }

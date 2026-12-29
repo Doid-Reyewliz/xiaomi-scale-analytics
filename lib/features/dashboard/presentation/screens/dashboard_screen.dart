@@ -15,6 +15,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/horizon_widgets.dart';
 import '../../../../core/utils/date_locale_utils.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
+import '../../../profile/presentation/widgets/user_avatar.dart';
 import '../providers/dashboard_providers.dart';
 import '../widgets/measurement_history_sheet.dart';
 import '../widgets/metric_gauge_card.dart';
@@ -481,34 +482,28 @@ class _DashboardContent extends ConsumerWidget {
                                   value: u.id,
                                   child: Row(
                                     children: <Widget>[
-                                      Icon(
-                                        u.id == user.id
-                                            ? Icons.check_rounded
-                                            : Icons.person_outline_rounded,
-                                        size: 18,
-                                        color: u.id == user.id
-                                            ? colorScheme.primary
-                                            : null,
+                                      UserAvatar(
+                                        name: u.name,
+                                        avatarPath: u.avatarPath,
+                                        size: 26,
+                                        isSelected: u.id == user.id,
                                       ),
-                                      const SizedBox(width: 8),
-                                      Text(u.name),
+                                      const SizedBox(width: 10),
+                                      Expanded(child: Text(u.name)),
+                                      if (u.id == user.id)
+                                        Icon(
+                                          Icons.check_rounded,
+                                          size: 16,
+                                          color: colorScheme.primary,
+                                        ),
                                     ],
                                   ),
                                 ),
                             ],
-                            child: CircleAvatar(
-                              radius: 19,
-                              backgroundColor: colorScheme.primary,
-                              foregroundColor: colorScheme.onPrimary,
-                              child: Text(
-                                user.name.isNotEmpty
-                                    ? user.name[0].toUpperCase()
-                                    : '?',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+                            child: UserAvatar(
+                              name: user.name,
+                              avatarPath: user.avatarPath,
+                              size: 38,
                             ),
                           ),
                         ],

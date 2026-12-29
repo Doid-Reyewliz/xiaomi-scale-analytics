@@ -72,6 +72,17 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _avatarPathMeta = const VerificationMeta(
+    'avatarPath',
+  );
+  @override
+  late final GeneratedColumn<String> avatarPath = GeneratedColumn<String>(
+    'avatar_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -80,6 +91,7 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
     birthdate,
     heightCm,
     targetWeightKg,
+    avatarPath,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -139,6 +151,12 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
     } else if (isInserting) {
       context.missing(_targetWeightKgMeta);
     }
+    if (data.containsKey('avatar_path')) {
+      context.handle(
+        _avatarPathMeta,
+        avatarPath.isAcceptableOrUnknown(data['avatar_path']!, _avatarPathMeta),
+      );
+    }
     return context;
   }
 
@@ -172,6 +190,10 @@ class $UsersTable extends Users with TableInfo<$UsersTable, User> {
         DriftSqlType.double,
         data['${effectivePrefix}target_weight_kg'],
       )!,
+      avatarPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}avatar_path'],
+      ),
     );
   }
 
@@ -188,6 +210,7 @@ class User extends DataClass implements Insertable<User> {
   final DateTime birthdate;
   final double heightCm;
   final double targetWeightKg;
+  final String? avatarPath;
   const User({
     required this.id,
     required this.name,
@@ -195,6 +218,7 @@ class User extends DataClass implements Insertable<User> {
     required this.birthdate,
     required this.heightCm,
     required this.targetWeightKg,
+    this.avatarPath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -205,6 +229,9 @@ class User extends DataClass implements Insertable<User> {
     map['birthdate'] = Variable<DateTime>(birthdate);
     map['height_cm'] = Variable<double>(heightCm);
     map['target_weight_kg'] = Variable<double>(targetWeightKg);
+    if (!nullToAbsent || avatarPath != null) {
+      map['avatar_path'] = Variable<String>(avatarPath);
+    }
     return map;
   }
 
@@ -216,6 +243,9 @@ class User extends DataClass implements Insertable<User> {
       birthdate: Value(birthdate),
       heightCm: Value(heightCm),
       targetWeightKg: Value(targetWeightKg),
+      avatarPath: avatarPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(avatarPath),
     );
   }
 
@@ -231,6 +261,7 @@ class User extends DataClass implements Insertable<User> {
       birthdate: serializer.fromJson<DateTime>(json['birthdate']),
       heightCm: serializer.fromJson<double>(json['heightCm']),
       targetWeightKg: serializer.fromJson<double>(json['targetWeightKg']),
+      avatarPath: serializer.fromJson<String?>(json['avatarPath']),
     );
   }
   @override
@@ -243,6 +274,7 @@ class User extends DataClass implements Insertable<User> {
       'birthdate': serializer.toJson<DateTime>(birthdate),
       'heightCm': serializer.toJson<double>(heightCm),
       'targetWeightKg': serializer.toJson<double>(targetWeightKg),
+      'avatarPath': serializer.toJson<String?>(avatarPath),
     };
   }
 
@@ -253,6 +285,7 @@ class User extends DataClass implements Insertable<User> {
     DateTime? birthdate,
     double? heightCm,
     double? targetWeightKg,
+    Value<String?> avatarPath = const Value.absent(),
   }) => User(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -260,6 +293,7 @@ class User extends DataClass implements Insertable<User> {
     birthdate: birthdate ?? this.birthdate,
     heightCm: heightCm ?? this.heightCm,
     targetWeightKg: targetWeightKg ?? this.targetWeightKg,
+    avatarPath: avatarPath.present ? avatarPath.value : this.avatarPath,
   );
   User copyWithCompanion(UsersCompanion data) {
     return User(
@@ -271,6 +305,9 @@ class User extends DataClass implements Insertable<User> {
       targetWeightKg: data.targetWeightKg.present
           ? data.targetWeightKg.value
           : this.targetWeightKg,
+      avatarPath: data.avatarPath.present
+          ? data.avatarPath.value
+          : this.avatarPath,
     );
   }
 
@@ -282,14 +319,22 @@ class User extends DataClass implements Insertable<User> {
           ..write('gender: $gender, ')
           ..write('birthdate: $birthdate, ')
           ..write('heightCm: $heightCm, ')
-          ..write('targetWeightKg: $targetWeightKg')
+          ..write('targetWeightKg: $targetWeightKg, ')
+          ..write('avatarPath: $avatarPath')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, gender, birthdate, heightCm, targetWeightKg);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    gender,
+    birthdate,
+    heightCm,
+    targetWeightKg,
+    avatarPath,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -299,7 +344,8 @@ class User extends DataClass implements Insertable<User> {
           other.gender == this.gender &&
           other.birthdate == this.birthdate &&
           other.heightCm == this.heightCm &&
-          other.targetWeightKg == this.targetWeightKg);
+          other.targetWeightKg == this.targetWeightKg &&
+          other.avatarPath == this.avatarPath);
 }
 
 class UsersCompanion extends UpdateCompanion<User> {
@@ -309,6 +355,7 @@ class UsersCompanion extends UpdateCompanion<User> {
   final Value<DateTime> birthdate;
   final Value<double> heightCm;
   final Value<double> targetWeightKg;
+  final Value<String?> avatarPath;
   const UsersCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -316,6 +363,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     this.birthdate = const Value.absent(),
     this.heightCm = const Value.absent(),
     this.targetWeightKg = const Value.absent(),
+    this.avatarPath = const Value.absent(),
   });
   UsersCompanion.insert({
     this.id = const Value.absent(),
@@ -324,6 +372,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     required DateTime birthdate,
     required double heightCm,
     required double targetWeightKg,
+    this.avatarPath = const Value.absent(),
   }) : name = Value(name),
        gender = Value(gender),
        birthdate = Value(birthdate),
@@ -336,6 +385,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     Expression<DateTime>? birthdate,
     Expression<double>? heightCm,
     Expression<double>? targetWeightKg,
+    Expression<String>? avatarPath,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -344,6 +394,7 @@ class UsersCompanion extends UpdateCompanion<User> {
       if (birthdate != null) 'birthdate': birthdate,
       if (heightCm != null) 'height_cm': heightCm,
       if (targetWeightKg != null) 'target_weight_kg': targetWeightKg,
+      if (avatarPath != null) 'avatar_path': avatarPath,
     });
   }
 
@@ -354,6 +405,7 @@ class UsersCompanion extends UpdateCompanion<User> {
     Value<DateTime>? birthdate,
     Value<double>? heightCm,
     Value<double>? targetWeightKg,
+    Value<String?>? avatarPath,
   }) {
     return UsersCompanion(
       id: id ?? this.id,
@@ -362,6 +414,7 @@ class UsersCompanion extends UpdateCompanion<User> {
       birthdate: birthdate ?? this.birthdate,
       heightCm: heightCm ?? this.heightCm,
       targetWeightKg: targetWeightKg ?? this.targetWeightKg,
+      avatarPath: avatarPath ?? this.avatarPath,
     );
   }
 
@@ -386,6 +439,9 @@ class UsersCompanion extends UpdateCompanion<User> {
     if (targetWeightKg.present) {
       map['target_weight_kg'] = Variable<double>(targetWeightKg.value);
     }
+    if (avatarPath.present) {
+      map['avatar_path'] = Variable<String>(avatarPath.value);
+    }
     return map;
   }
 
@@ -397,7 +453,8 @@ class UsersCompanion extends UpdateCompanion<User> {
           ..write('gender: $gender, ')
           ..write('birthdate: $birthdate, ')
           ..write('heightCm: $heightCm, ')
-          ..write('targetWeightKg: $targetWeightKg')
+          ..write('targetWeightKg: $targetWeightKg, ')
+          ..write('avatarPath: $avatarPath')
           ..write(')'))
         .toString();
   }
@@ -3711,6 +3768,7 @@ typedef $$UsersTableCreateCompanionBuilder = UsersCompanion Function({
   required DateTime birthdate,
   required double heightCm,
   required double targetWeightKg,
+  Value<String?> avatarPath,
 });
 typedef $$UsersTableUpdateCompanionBuilder = UsersCompanion Function({
   Value<int> id,
@@ -3719,6 +3777,7 @@ typedef $$UsersTableUpdateCompanionBuilder = UsersCompanion Function({
   Value<DateTime> birthdate,
   Value<double> heightCm,
   Value<double> targetWeightKg,
+  Value<String?> avatarPath,
 });
 
 final class $$UsersTableReferences
@@ -3817,6 +3876,11 @@ class $$UsersTableFilterComposer extends Composer<_$AppDatabase, $UsersTable> {
 
   ColumnFilters<double> get targetWeightKg => $composableBuilder(
     column: $table.targetWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get avatarPath => $composableBuilder(
+    column: $table.avatarPath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3934,6 +3998,11 @@ class $$UsersTableOrderingComposer
     column: $table.targetWeightKg,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get avatarPath => $composableBuilder(
+    column: $table.avatarPath,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$UsersTableAnnotationComposer
@@ -3962,6 +4031,11 @@ class $$UsersTableAnnotationComposer
 
   GeneratedColumn<double> get targetWeightKg => $composableBuilder(
     column: $table.targetWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get avatarPath => $composableBuilder(
+    column: $table.avatarPath,
     builder: (column) => column,
   );
 
@@ -4079,6 +4153,7 @@ class $$UsersTableTableManager
                 Value<DateTime> birthdate = const Value.absent(),
                 Value<double> heightCm = const Value.absent(),
                 Value<double> targetWeightKg = const Value.absent(),
+                Value<String?> avatarPath = const Value.absent(),
               }) => UsersCompanion(
                 id: id,
                 name: name,
@@ -4086,6 +4161,7 @@ class $$UsersTableTableManager
                 birthdate: birthdate,
                 heightCm: heightCm,
                 targetWeightKg: targetWeightKg,
+                avatarPath: avatarPath,
               ),
           createCompanionCallback:
               ({
@@ -4095,6 +4171,7 @@ class $$UsersTableTableManager
                 required DateTime birthdate,
                 required double heightCm,
                 required double targetWeightKg,
+                Value<String?> avatarPath = const Value.absent(),
               }) => UsersCompanion.insert(
                 id: id,
                 name: name,
@@ -4102,6 +4179,7 @@ class $$UsersTableTableManager
                 birthdate: birthdate,
                 heightCm: heightCm,
                 targetWeightKg: targetWeightKg,
+                avatarPath: avatarPath,
               ),
           withReferenceMapper: (p0) => p0
               .map(

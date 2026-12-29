@@ -18,6 +18,7 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/horizon_widgets.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
+import '../../../profile/presentation/widgets/user_avatar.dart';
 import '../../domain/scale_session_manager.dart';
 import '../providers/live_capture_controller.dart';
 import '../widgets/scale_config_dialog.dart';
@@ -310,19 +311,10 @@ class _LiveCaptureScreenState extends ConsumerState<LiveCaptureScreen> {
                             const SizedBox(width: 8),
                             ActionChip(
                               visualDensity: VisualDensity.compact,
-                              avatar: CircleAvatar(
-                                radius: 10,
-                                backgroundColor: colorScheme.primary,
-                                foregroundColor: colorScheme.onPrimary,
-                                child: Text(
-                                  activeUser.name.isNotEmpty
-                                      ? activeUser.name[0].toUpperCase()
-                                      : '?',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
+                              avatar: UserAvatar(
+                                name: activeUser.name,
+                                avatarPath: activeUser.avatarPath,
+                                size: 22,
                               ),
                               label: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 76),

@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.inMemory() => AppDatabase(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -44,6 +44,11 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 4) {
         await m.createTable(appSettings);
+      }
+      if (from < 5) {
+        await customStatement(
+          'ALTER TABLE users ADD COLUMN avatar_path TEXT',
+        );
       }
     },
     beforeOpen: (OpeningDetails details) async {

@@ -23,6 +23,7 @@ class DriftUserRepository implements UserRepository {
             birthdate: user.birthdate.toUtc(),
             heightCm: user.heightCm,
             targetWeightKg: user.targetWeightKg,
+            avatarPath: Value<String?>(user.avatarPath),
           ),
         );
       }
@@ -34,6 +35,7 @@ class DriftUserRepository implements UserRepository {
           birthdate: Value<DateTime>(user.birthdate.toUtc()),
           heightCm: Value<double>(user.heightCm),
           targetWeightKg: Value<double>(user.targetWeightKg),
+          avatarPath: Value<String?>(user.avatarPath),
         ),
       );
       return user.id!;
@@ -79,6 +81,7 @@ class DriftUserRepository implements UserRepository {
       birthdate: row.birthdate.toUtc(),
       heightCm: row.heightCm,
       targetWeightKg: row.targetWeightKg,
+      avatarPath: row.avatarPath,
     );
   }
 }

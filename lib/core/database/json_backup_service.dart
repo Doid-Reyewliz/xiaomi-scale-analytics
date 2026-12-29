@@ -61,6 +61,7 @@ class JsonBackupService implements BackupService {
                   'birthdate': u.birthdate.toUtc().toIso8601String(),
                   'heightCm': u.heightCm,
                   'targetWeightKg': u.targetWeightKg,
+                  if (u.avatarPath != null) 'avatarPath': u.avatarPath,
                 },
               )
               .toList(),
@@ -267,6 +268,11 @@ class JsonBackupService implements BackupService {
         birthdate: _requireDateTime(m, 'birthdate'),
         heightCm: _requirePositiveDouble(m, 'heightCm'),
         targetWeightKg: _requirePositiveDouble(m, 'targetWeightKg'),
+        avatarPath: Value<String?>(
+          m['avatarPath'] is String && (m['avatarPath'] as String).isNotEmpty
+              ? m['avatarPath'] as String
+              : null,
+        ),
       );
     }).toList();
   }

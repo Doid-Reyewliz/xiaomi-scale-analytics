@@ -2,11 +2,15 @@ package com.example.xiaomi_scale_analytics
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -14,11 +18,14 @@ import android.os.Looper
 import android.util.Log
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.min
 import kotlin.math.sin
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import java.io.File
+import java.io.FileOutputStream
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -57,6 +64,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val themeChannelName = "com.example.xiaomi_scale_analytics/theme"
     private val healthChannelName = "com.example.xiaomi_scale_analytics/health_connect"
     private val backupPickerChannelName = "com.example.xiaomi_scale_analytics/backup_picker"
+    private val avatarPickerChannelName = "com.example.xiaomi_scale_analytics/avatar_picker"
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -86,8 +94,32 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingBackupPickResult: MethodChannel.Result? = null
     private lateinit var openJsonBackupLauncher: ActivityResultLauncher<Array<String>>
 
+    private var pendingAvatarPickResult: MethodChannel.Result? = null
+    private lateinit var pickAvatarLauncher: ActivityResultLauncher<PickVisualMediaRequest>
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pickAvatarLauncher = registerForActivityResult(
+            ActivityResultContracts.PickVisualMedia(),
+        ) { uri ->
+            val pending = pendingAvatarPickResult
+            pendingAvatarPickResult = null
+            if (pending == null) return@registerForActivityResult
+            if (uri == null) {
+                pending.success(null)
+                return@registerForActivityResult
+            }
+            activityScope.launch {
+                try {
+                    val savedPath = withContext(Dispatchers.IO) {
+                        saveCroppedAvatar(uri)
+                    }
+                    pending.success(savedPath)
+                } catch (e: Exception) {
+                    pending.error("AVATAR_PICK_ERROR", e.message, null)
+                }
+            }
+        }
         openJsonBackupLauncher = registerForActivityResult(
             ActivityResultContracts.OpenDocument(),
         ) { uri ->
@@ -181,6 +213,26 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
+        MethodChannel(messenger, avatarPickerChannelName).setMethodCallHandler { call, result ->
+            if (call.method == "pickAvatarImage") {
+                if (pendingAvatarPickResult != null) {
+                    result.error("PICK_IN_PROGRESS", "Avatar picker already open", null)
+                } else {
+                    pendingAvatarPickResult = result
+                    try {
+                        pickAvatarLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    } catch (e: Exception) {
+                        pendingAvatarPickResult = null
+                        result.error("PICK_LAUNCH_ERROR", e.message, null)
+                    }
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, healthChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getStatus" -> handleHealthStatus(result)
@@ -206,6 +258,51 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun saveCroppedAvatar(uri: Uri): String {
+        val rawBitmap: Bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(contentResolver, uri)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val minSide = min(info.size.width, info.size.height)
+                if (minSide > 1024) {
+                    val sample = (minSide / 512).coerceAtLeast(1)
+                    decoder.setTargetSampleSize(sample)
+                }
+            }
+        } else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            val minSide = min(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = if (minSide > 1024) (minSide / 512).coerceAtLeast(1) else 1
+            }
+            contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: throw IllegalStateException("Unable to decode selected image")
+        }
+
+        val side = min(rawBitmap.width, rawBitmap.height).coerceAtLeast(1)
+        val x = ((rawBitmap.width - side) / 2).coerceAtLeast(0)
+        val y = ((rawBitmap.height - side) / 2).coerceAtLeast(0)
+        val square = Bitmap.createBitmap(rawBitmap, x, y, side, side)
+        val finalBitmap = if (side != 512) {
+            Bitmap.createScaledBitmap(square, 512, 512, true)
+        } else {
+            square
+        }
+
+        val avatarsDir = File(filesDir, "avatars").apply { mkdirs() }
+        val outFile = File(avatarsDir, "avatar_${System.currentTimeMillis()}.jpg")
+        FileOutputStream(outFile).use { stream ->
+            finalBitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)
+        }
+
+        if (finalBitmap !== square) finalBitmap.recycle()
+        if (square !== rawBitmap) square.recycle()
+        rawBitmap.recycle()
+        return outFile.absolutePath
     }
 
     private fun readDynamicSeedColor(): Int? {

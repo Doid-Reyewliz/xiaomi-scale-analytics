@@ -50,7 +50,7 @@ void main() {
 
       final decoded =
           jsonDecode(await exportedFile.readAsString()) as Map<String, dynamic>;
-      expect(decoded['schemaVersion'], 4);
+      expect(decoded['schemaVersion'], 5);
       expect(decoded['users'], hasLength(1));
       expect(decoded['rawMeasurements'], isEmpty);
       expect(decoded['calculatedMetrics'], isEmpty);

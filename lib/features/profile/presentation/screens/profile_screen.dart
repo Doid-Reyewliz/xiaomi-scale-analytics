@@ -1,5 +1,8 @@
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/domain/entities/app_settings.dart';
@@ -15,6 +18,7 @@ import '../../../ble_scale/presentation/widgets/scale_config_dialog.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
 import '../../../reporting/presentation/providers/export_providers.dart';
 import '../providers/user_providers.dart';
+import '../widgets/user_avatar.dart';
 
 /// User profile management, switcher, and app preferences screen reimagined
 /// with a full-bleed atmospheric identity horizon header.
@@ -103,6 +107,11 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 20),
                         _ActiveProfileHorizonHero(
                           user: activeUser,
+                          onChangeAvatar: () => _handleQuickAvatarTap(
+                            context,
+                            ref,
+                            activeUser,
+                          ),
                           onEdit: () => _showProfileFormDialog(
                             context,
                             ref,
@@ -158,6 +167,132 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
+  void _deleteOldAvatarFile(String? oldPath, String? newPath) {
+    if (oldPath == null || oldPath.isEmpty || oldPath == newPath) return;
+    try {
+      final f = File(oldPath);
+      if (f.existsSync()) {
+        f.deleteSync();
+      }
+    } catch (_) {
+      // Best-effort cleanup only.
+    }
+  }
+
+  Future<void> _pickAndSaveAvatarForUser(
+    BuildContext context,
+    WidgetRef ref,
+    UserProfile user,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final pickedPath = await ref.read(avatarPickerProvider)();
+      if (pickedPath == null || pickedPath.isEmpty || !context.mounted) return;
+      final oldPath = user.avatarPath;
+      final updated = user.copyWith(avatarPath: pickedPath);
+      await ref.read(userRepositoryProvider).upsertUser(updated);
+      _deleteOldAvatarFile(oldPath, pickedPath);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.avatarUpdated)),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.avatarPickerUnavailable)),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update avatar: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _removeAvatarForUser(
+    BuildContext context,
+    WidgetRef ref,
+    UserProfile user,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final oldPath = user.avatarPath;
+    await ref
+        .read(userRepositoryProvider)
+        .upsertUser(user.copyWith(clearAvatar: true));
+    _deleteOldAvatarFile(oldPath, null);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.avatarRemoved)),
+      );
+    }
+  }
+
+  Future<void> _handleQuickAvatarTap(
+    BuildContext context,
+    WidgetRef ref,
+    UserProfile user,
+  ) async {
+    final hasAvatar = user.avatarPath != null && user.avatarPath!.isNotEmpty;
+    if (!hasAvatar) {
+      await _pickAndSaveAvatarForUser(context, ref, user);
+      return;
+    }
+
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                key: const ValueKey<String>('avatar_sheet_change_btn'),
+                leading: Icon(
+                  Icons.photo_library_outlined,
+                  color: colorScheme.primary,
+                ),
+                title: Text(l10n.changeAvatar),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                onTap: () => Navigator.of(sheetCtx).pop('change'),
+              ),
+              ListTile(
+                key: const ValueKey<String>('avatar_sheet_remove_btn'),
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: colorScheme.error,
+                ),
+                title: Text(
+                  l10n.removeAvatar,
+                  style: TextStyle(color: colorScheme.error),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                onTap: () => Navigator.of(sheetCtx).pop('remove'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (action == 'change') {
+      await _pickAndSaveAvatarForUser(context, ref, user);
+    } else if (action == 'remove') {
+      await _removeAvatarForUser(context, ref, user);
+    }
+  }
+
   Future<void> _showProfileFormDialog(
     BuildContext context,
     WidgetRef ref, {
@@ -165,12 +300,16 @@ class ProfileScreen extends ConsumerWidget {
   }) async {
     final result = await showDialog<UserProfile>(
       context: context,
-      builder: (dialogContext) => _ProfileFormDialog(existing: existing),
+      builder: (dialogContext) => _ProfileFormDialog(
+        existing: existing,
+        pickAvatar: ref.read(avatarPickerProvider),
+      ),
     );
     if (result == null || !context.mounted) return;
 
     try {
       final savedId = await ref.read(userRepositoryProvider).upsertUser(result);
+      _deleteOldAvatarFile(existing?.avatarPath, result.avatarPath);
       if (!context.mounted) return;
       ref.read(selectedUserIdProvider.notifier).selectUser(savedId);
 
@@ -243,14 +382,17 @@ class ProfileScreen extends ConsumerWidget {
 class _ActiveProfileHorizonHero extends StatelessWidget {
   const _ActiveProfileHorizonHero({
     required this.user,
+    required this.onChangeAvatar,
     required this.onEdit,
   });
 
   final UserProfile user;
+  final VoidCallback onChangeAvatar;
   final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final age = DateLocaleUtils.calculateAgeYears(user.birthdate);
 
@@ -259,28 +401,17 @@ class _ActiveProfileHorizonHero extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: colorScheme.primary,
-                shape: BoxShape.circle,
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: colorScheme.primary.withValues(alpha: 0.4),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: colorScheme.onPrimary,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
+            UserAvatar(
+              key: const ValueKey<String>('profile_hero_avatar_btn'),
+              name: user.name,
+              avatarPath: user.avatarPath,
+              size: 60,
+              showGlow: true,
+              showEditBadge: true,
+              tooltip: user.avatarPath != null
+                  ? l10n.changeAvatar
+                  : l10n.uploadAvatar,
+              onTap: onChangeAvatar,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -582,22 +713,38 @@ class _ProfileTile extends StatelessWidget {
       child: ListTile(
         onTap: onSelect,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        leading: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colorScheme.primary
-                : colorScheme.surfaceContainerLow,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            isSelected ? Icons.check_rounded : Icons.person_outline_rounded,
-            size: 18,
-            color: isSelected
-                ? colorScheme.onPrimary
-                : colorScheme.onSurfaceVariant,
-          ),
+        leading: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            UserAvatar(
+              name: user.name,
+              avatarPath: user.avatarPath,
+              size: 40,
+              isSelected: isSelected,
+            ),
+            if (isSelected)
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 10,
+                    color: colorScheme.onPrimary,
+                  ),
+                ),
+              ),
+          ],
         ),
         title: Text(
           user.name,
@@ -620,9 +767,13 @@ class _ProfileTile extends StatelessWidget {
 }
 
 class _ProfileFormDialog extends StatefulWidget {
-  const _ProfileFormDialog({this.existing});
+  const _ProfileFormDialog({
+    this.existing,
+    required this.pickAvatar,
+  });
 
   final UserProfile? existing;
+  final Future<String?> Function() pickAvatar;
 
   @override
   State<_ProfileFormDialog> createState() => _ProfileFormDialogState();
@@ -635,6 +786,7 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
   late final TextEditingController _targetWeightController;
   late Gender _gender;
   late DateTime _birthdate;
+  String? _avatarPath;
 
   @override
   void initState() {
@@ -649,6 +801,30 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
     );
     _gender = existing?.gender ?? Gender.male;
     _birthdate = existing?.birthdate ?? DateTime.utc(1995, 1, 1);
+    _avatarPath = existing?.avatarPath;
+  }
+
+  Future<void> _onPickAvatar() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final path = await widget.pickAvatar();
+      if (!mounted) return;
+      if (path != null && path.isNotEmpty) {
+        setState(() => _avatarPath = path);
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.avatarPickerUnavailable)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to pick photo: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -694,14 +870,17 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
       birthdate: _birthdate,
       heightCm: heightCm,
       targetWeightKg: targetWeightKg,
+      avatarPath: _avatarPath,
     );
     Navigator.of(context).pop(profile);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final formattedDob = DateLocaleUtils.formatDateForLocale(_birthdate, locale);
+    final hasAvatar = _avatarPath != null && _avatarPath!.isNotEmpty;
 
     return AlertDialog(
       title: Text(widget.existing == null ? 'Create Profile' : 'Edit Profile'),
@@ -712,11 +891,60 @@ class _ProfileFormDialogState extends State<_ProfileFormDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              Center(
+                child: Column(
+                  children: <Widget>[
+                    UserAvatar(
+                      key: const ValueKey<String>('profile_dialog_avatar_btn'),
+                      name: _nameController.text.isNotEmpty
+                          ? _nameController.text
+                          : (widget.existing?.name ?? '?'),
+                      avatarPath: _avatarPath,
+                      size: 72,
+                      showEditBadge: true,
+                      onTap: _onPickAvatar,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: <Widget>[
+                        TextButton.icon(
+                          key: const ValueKey<String>('profile_upload_avatar_btn'),
+                          onPressed: _onPickAvatar,
+                          icon: const Icon(
+                            Icons.photo_library_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            hasAvatar ? l10n.changeAvatar : l10n.uploadAvatar,
+                          ),
+                        ),
+                        if (hasAvatar)
+                          TextButton.icon(
+                            key: const ValueKey<String>(
+                              'profile_remove_avatar_btn',
+                            ),
+                            onPressed: () =>
+                                setState(() => _avatarPath = null),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                            ),
+                            label: Text(l10n.removeAvatar),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               TextFormField(
                 key: const ValueKey<String>('profile_name_field'),
                 controller: _nameController,
                 decoration: const InputDecoration(labelText: 'Name'),
                 textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Name is required';
