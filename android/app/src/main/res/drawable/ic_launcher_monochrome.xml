@@ -5,24 +5,30 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Monochrome scale outline for Android 13+ Themed Icons (48x48 optical glyph) -->
+    <!-- Monochrome minimalist smart scale frame for Android 13+ themed icons -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#000000"
-        android:strokeWidth="3.6"
-        android:pathData="M38,30 L70,30 A8,8 0 0,1 78,38 L78,70 A8,8 0 0,1 70,78 L38,78 A8,8 0 0,1 30,70 L30,38 A8,8 0 0,1 38,30 Z" />
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.4"
+        android:strokeLineJoin="round"
+        android:pathData="M41.5,28 L66.5,28 A13.5,13.5 0 0,1 80,41.5 L80,66.5 A13.5,13.5 0 0,1 66.5,80 L41.5,80 A13.5,13.5 0 0,1 28,66.5 L28,41.5 A13.5,13.5 0 0,1 41.5,28 Z" />
 
-    <!-- Four circular BIA electrodes -->
+    <!-- Dial window pill -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M39,34.2 A4.8,4.8 0 1,0 39,43.8 A4.8,4.8 0 1,0 39,34.2 Z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:pathData="M45.5,35.5 L62.5,35.5 A6.5,6.5 0 0,1 69,42 A6.5,6.5 0 0,1 62.5,48.5 L45.5,48.5 A6.5,6.5 0 0,1 39,42 A6.5,6.5 0 0,1 45.5,35.5 Z" />
+
+    <!-- Dial needle & pivot dot -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M69,34.2 A4.8,4.8 0 1,0 69,43.8 A4.8,4.8 0 1,0 69,34.2 Z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M54,44.5 L58.4,39.0" />
     <path
-        android:fillColor="#000000"
-        android:pathData="M39,64.2 A4.8,4.8 0 1,0 39,73.8 A4.8,4.8 0 1,0 39,64.2 Z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M69,64.2 A4.8,4.8 0 1,0 69,73.8 A4.8,4.8 0 1,0 69,64.2 Z" />
+        android:fillColor="#FF000000"
+        android:pathData="M54,42.3 A2.2,2.2 0 1,0 54,46.7 A2.2,2.2 0 1,0 54,42.3 Z" />
 </vector>

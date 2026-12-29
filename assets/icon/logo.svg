@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#193A5C"/>
+      <stop offset="55%" stop-color="#28527D"/>
+      <stop offset="100%" stop-color="#3E73A8"/>
+    </linearGradient>
+    <radialGradient id="bloom" cx="76%" cy="22%" r="60%">
+      <stop offset="0%" stop-color="#9ACBFF" stop-opacity="0.42"/>
+      <stop offset="65%" stop-color="#5692D1" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#28527D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="plateGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E7F1FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed adaptive background -->
+  <rect width="108" height="108" fill="url(#bgGrad)"/>
+  <rect width="108" height="108" fill="url(#bloom)"/>
+
+  <!-- Minimalist smart scale body (56x56 centered inside 66dp safe zone) -->
+  <rect x="26" y="26" width="56" height="56" rx="14.5" fill="url(#plateGrad)"/>
+
+  <!-- Precision top weight dial window -->
+  <rect x="38.5" y="34" width="31" height="13.5" rx="6.75" fill="#173554"/>
+  <!-- Curved scale gauge arc -->
+  <path d="M44.5,43.5 A11.2,11.2 0 0,1 63.5,43.5" fill="none" stroke="#5E95CF" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Needle tick & pivot dot -->
+  <line x1="54" y1="44.2" x2="58.6" y2="38.2" stroke="#A6D1FF" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="54" cy="44.2" r="2.0" fill="#FFFFFF"/>
+</svg>
