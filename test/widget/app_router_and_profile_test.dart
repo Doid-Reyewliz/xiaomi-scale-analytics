@@ -23,7 +23,7 @@ void main() {
       'Profile',
       'Dashboard',
     ]) {
-      await tester.tap(find.text(label).last);
+      await tester.tap(find.byTooltip(label).last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
@@ -46,7 +46,7 @@ void main() {
     final env = await WidgetTestEnv.create();
     await env.pumpApp(tester);
 
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.byTooltip('Profile').last);
     await tester.pumpAndSettle();
 
     expect(find.text('No Profiles Yet'), findsOneWidget);

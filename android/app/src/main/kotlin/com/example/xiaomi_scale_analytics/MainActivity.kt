@@ -158,6 +158,7 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "getDynamicSeedColor" -> result.success(readDynamicSeedColor())
                 "getDynamicPalette" -> result.success(readDynamicPalette())
+                "getSystemColorSchemes" -> result.success(readSystemColorSchemes())
                 else -> result.notImplemented()
             }
         }
@@ -224,6 +225,140 @@ class MainActivity : FlutterFragmentActivity() {
                 "secondary" to ContextCompat.getColor(this, android.R.color.system_accent2_500),
                 "tertiary" to ContextCompat.getColor(this, android.R.color.system_accent3_500),
             )
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    private fun readSystemColorSchemes(): Map<String, Map<String, Int>>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val light = mapOf(
+                    "primary" to ContextCompat.getColor(this, android.R.color.system_primary_light),
+                    "onPrimary" to ContextCompat.getColor(this, android.R.color.system_on_primary_light),
+                    "primaryContainer" to ContextCompat.getColor(this, android.R.color.system_primary_container_light),
+                    "onPrimaryContainer" to ContextCompat.getColor(this, android.R.color.system_on_primary_container_light),
+                    "secondary" to ContextCompat.getColor(this, android.R.color.system_secondary_light),
+                    "onSecondary" to ContextCompat.getColor(this, android.R.color.system_on_secondary_light),
+                    "secondaryContainer" to ContextCompat.getColor(this, android.R.color.system_secondary_container_light),
+                    "onSecondaryContainer" to ContextCompat.getColor(this, android.R.color.system_on_secondary_container_light),
+                    "tertiary" to ContextCompat.getColor(this, android.R.color.system_tertiary_light),
+                    "onTertiary" to ContextCompat.getColor(this, android.R.color.system_on_tertiary_light),
+                    "tertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_tertiary_container_light),
+                    "onTertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_on_tertiary_container_light),
+                    "error" to ContextCompat.getColor(this, android.R.color.system_error_light),
+                    "onError" to ContextCompat.getColor(this, android.R.color.system_on_error_light),
+                    "errorContainer" to ContextCompat.getColor(this, android.R.color.system_error_container_light),
+                    "onErrorContainer" to ContextCompat.getColor(this, android.R.color.system_on_error_container_light),
+                    "surface" to ContextCompat.getColor(this, android.R.color.system_surface_light),
+                    "onSurface" to ContextCompat.getColor(this, android.R.color.system_on_surface_light),
+                    "onSurfaceVariant" to ContextCompat.getColor(this, android.R.color.system_on_surface_variant_light),
+                    "surfaceDim" to ContextCompat.getColor(this, android.R.color.system_surface_dim_light),
+                    "surfaceBright" to ContextCompat.getColor(this, android.R.color.system_surface_bright_light),
+                    "surfaceContainerLowest" to ContextCompat.getColor(this, android.R.color.system_surface_container_lowest_light),
+                    "surfaceContainerLow" to ContextCompat.getColor(this, android.R.color.system_surface_container_low_light),
+                    "surfaceContainer" to ContextCompat.getColor(this, android.R.color.system_surface_container_light),
+                    "surfaceContainerHigh" to ContextCompat.getColor(this, android.R.color.system_surface_container_high_light),
+                    "surfaceContainerHighest" to ContextCompat.getColor(this, android.R.color.system_surface_container_highest_light),
+                    "outline" to ContextCompat.getColor(this, android.R.color.system_outline_light),
+                    "outlineVariant" to ContextCompat.getColor(this, android.R.color.system_outline_variant_light),
+                    "inverseSurface" to ContextCompat.getColor(this, android.R.color.system_surface_dark),
+                    "onInverseSurface" to ContextCompat.getColor(this, android.R.color.system_on_surface_dark),
+                    "inversePrimary" to ContextCompat.getColor(this, android.R.color.system_primary_dark),
+                )
+                val dark = mapOf(
+                    "primary" to ContextCompat.getColor(this, android.R.color.system_primary_dark),
+                    "onPrimary" to ContextCompat.getColor(this, android.R.color.system_on_primary_dark),
+                    "primaryContainer" to ContextCompat.getColor(this, android.R.color.system_primary_container_dark),
+                    "onPrimaryContainer" to ContextCompat.getColor(this, android.R.color.system_on_primary_container_dark),
+                    "secondary" to ContextCompat.getColor(this, android.R.color.system_secondary_dark),
+                    "onSecondary" to ContextCompat.getColor(this, android.R.color.system_on_secondary_dark),
+                    "secondaryContainer" to ContextCompat.getColor(this, android.R.color.system_secondary_container_dark),
+                    "onSecondaryContainer" to ContextCompat.getColor(this, android.R.color.system_on_secondary_container_dark),
+                    "tertiary" to ContextCompat.getColor(this, android.R.color.system_tertiary_dark),
+                    "onTertiary" to ContextCompat.getColor(this, android.R.color.system_on_tertiary_dark),
+                    "tertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_tertiary_container_dark),
+                    "onTertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_on_tertiary_container_dark),
+                    "error" to ContextCompat.getColor(this, android.R.color.system_error_dark),
+                    "onError" to ContextCompat.getColor(this, android.R.color.system_on_error_dark),
+                    "errorContainer" to ContextCompat.getColor(this, android.R.color.system_error_container_dark),
+                    "onErrorContainer" to ContextCompat.getColor(this, android.R.color.system_on_error_container_dark),
+                    "surface" to ContextCompat.getColor(this, android.R.color.system_surface_dark),
+                    "onSurface" to ContextCompat.getColor(this, android.R.color.system_on_surface_dark),
+                    "onSurfaceVariant" to ContextCompat.getColor(this, android.R.color.system_on_surface_variant_dark),
+                    "surfaceDim" to ContextCompat.getColor(this, android.R.color.system_surface_dim_dark),
+                    "surfaceBright" to ContextCompat.getColor(this, android.R.color.system_surface_bright_dark),
+                    "surfaceContainerLowest" to ContextCompat.getColor(this, android.R.color.system_surface_container_lowest_dark),
+                    "surfaceContainerLow" to ContextCompat.getColor(this, android.R.color.system_surface_container_low_dark),
+                    "surfaceContainer" to ContextCompat.getColor(this, android.R.color.system_surface_container_dark),
+                    "surfaceContainerHigh" to ContextCompat.getColor(this, android.R.color.system_surface_container_high_dark),
+                    "surfaceContainerHighest" to ContextCompat.getColor(this, android.R.color.system_surface_container_highest_dark),
+                    "outline" to ContextCompat.getColor(this, android.R.color.system_outline_dark),
+                    "outlineVariant" to ContextCompat.getColor(this, android.R.color.system_outline_variant_dark),
+                    "inverseSurface" to ContextCompat.getColor(this, android.R.color.system_surface_light),
+                    "onInverseSurface" to ContextCompat.getColor(this, android.R.color.system_on_surface_light),
+                    "inversePrimary" to ContextCompat.getColor(this, android.R.color.system_primary_light),
+                )
+                mapOf("light" to light, "dark" to dark)
+            } else {
+                // Android 12-13 (API 31-33) tonal swatches mapped cleanly matching Compose M3
+                val light = mapOf(
+                    "primary" to ContextCompat.getColor(this, android.R.color.system_accent1_600),
+                    "onPrimary" to ContextCompat.getColor(this, android.R.color.system_accent1_0),
+                    "primaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent1_100),
+                    "onPrimaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent1_900),
+                    "secondary" to ContextCompat.getColor(this, android.R.color.system_accent2_600),
+                    "onSecondary" to ContextCompat.getColor(this, android.R.color.system_accent2_0),
+                    "secondaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent2_100),
+                    "onSecondaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent2_900),
+                    "tertiary" to ContextCompat.getColor(this, android.R.color.system_accent3_600),
+                    "onTertiary" to ContextCompat.getColor(this, android.R.color.system_accent3_0),
+                    "tertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent3_100),
+                    "onTertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent3_900),
+                    "surface" to ContextCompat.getColor(this, android.R.color.system_neutral1_10),
+                    "onSurface" to ContextCompat.getColor(this, android.R.color.system_neutral1_900),
+                    "onSurfaceVariant" to ContextCompat.getColor(this, android.R.color.system_neutral2_700),
+                    "surfaceContainerLowest" to ContextCompat.getColor(this, android.R.color.system_neutral1_0),
+                    "surfaceContainerLow" to ContextCompat.getColor(this, android.R.color.system_neutral1_50),
+                    "surfaceContainer" to ContextCompat.getColor(this, android.R.color.system_neutral1_100),
+                    "surfaceContainerHigh" to ContextCompat.getColor(this, android.R.color.system_neutral1_100),
+                    "surfaceContainerHighest" to ContextCompat.getColor(this, android.R.color.system_neutral1_200),
+                    "outline" to ContextCompat.getColor(this, android.R.color.system_neutral2_500),
+                    "outlineVariant" to ContextCompat.getColor(this, android.R.color.system_neutral2_200),
+                    "inverseSurface" to ContextCompat.getColor(this, android.R.color.system_neutral1_800),
+                    "onInverseSurface" to ContextCompat.getColor(this, android.R.color.system_neutral1_50),
+                    "inversePrimary" to ContextCompat.getColor(this, android.R.color.system_accent1_200),
+                )
+                val dark = mapOf(
+                    "primary" to ContextCompat.getColor(this, android.R.color.system_accent1_200),
+                    "onPrimary" to ContextCompat.getColor(this, android.R.color.system_accent1_800),
+                    "primaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent1_700),
+                    "onPrimaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent1_100),
+                    "secondary" to ContextCompat.getColor(this, android.R.color.system_accent2_200),
+                    "onSecondary" to ContextCompat.getColor(this, android.R.color.system_accent2_800),
+                    "secondaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent2_700),
+                    "onSecondaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent2_100),
+                    "tertiary" to ContextCompat.getColor(this, android.R.color.system_accent3_200),
+                    "onTertiary" to ContextCompat.getColor(this, android.R.color.system_accent3_800),
+                    "tertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent3_700),
+                    "onTertiaryContainer" to ContextCompat.getColor(this, android.R.color.system_accent3_100),
+                    "surface" to ContextCompat.getColor(this, android.R.color.system_neutral1_900),
+                    "onSurface" to ContextCompat.getColor(this, android.R.color.system_neutral1_100),
+                    "onSurfaceVariant" to ContextCompat.getColor(this, android.R.color.system_neutral2_200),
+                    "surfaceContainerLowest" to ContextCompat.getColor(this, android.R.color.system_neutral1_1000),
+                    "surfaceContainerLow" to ContextCompat.getColor(this, android.R.color.system_neutral1_900),
+                    "surfaceContainer" to ContextCompat.getColor(this, android.R.color.system_neutral1_900),
+                    "surfaceContainerHigh" to ContextCompat.getColor(this, android.R.color.system_neutral1_800),
+                    "surfaceContainerHighest" to ContextCompat.getColor(this, android.R.color.system_neutral1_800),
+                    "outline" to ContextCompat.getColor(this, android.R.color.system_neutral2_400),
+                    "outlineVariant" to ContextCompat.getColor(this, android.R.color.system_neutral2_700),
+                    "inverseSurface" to ContextCompat.getColor(this, android.R.color.system_neutral1_100),
+                    "onInverseSurface" to ContextCompat.getColor(this, android.R.color.system_neutral1_800),
+                    "inversePrimary" to ContextCompat.getColor(this, android.R.color.system_accent1_600),
+                )
+                mapOf("light" to light, "dark" to dark)
+            }
         } catch (_: RuntimeException) {
             null
         }

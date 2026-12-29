@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -243,9 +241,9 @@ class _AppShellScaffold extends StatelessWidget {
   }
 }
 
-/// Material 3 Expressive Frosted-Glass Floating Navigation Bar with an
-/// expanding active pill (inspired by M3 Expressive Floating Toolbars &
-/// modern Flutter glassmorphic nav bars).
+/// Material 3 Expressive floating stadium-pill toolbar navigation bar
+/// matching `HorizontalFloatingToolbar` (`surfaceContainerHigh`, zero border,
+/// subtle tonal shadow, expanded `secondaryContainer` pill on active tab).
 class _FloatingExpressiveNavBar extends StatelessWidget {
   const _FloatingExpressiveNavBar({
     required this.selectedIndex,
@@ -261,152 +259,138 @@ class _FloatingExpressiveNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final scrimBg = Theme.of(context).scaffoldBackgroundColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final animDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Container(
-            height: 64,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                  spreadRadius: -4,
-                ),
-                BoxShadow(
-                  color: colorScheme.primary.withValues(
-                    alpha: isDark ? 0.10 : 0.06,
-                  ),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(32),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHigh.withValues(
-                      alpha: isDark ? 0.72 : 0.80,
-                    ),
-                    borderRadius: BorderRadius.circular(32),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.14)
-                          : Colors.white.withValues(alpha: 0.85),
-                      width: 1.2,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: List<Widget>.generate(destinations.length, (
-                        index,
-                      ) {
-                        final dest = destinations[index];
-                        final selected = index == selectedIndex;
-                        return Flexible(
-                          flex: selected ? 4 : 2,
-                          child: Semantics(
-                            selected: selected,
-                            button: true,
-                            label:
-                                '${dest.label}\nTab ${index + 1} of ${destinations.length}',
-                            child: Tooltip(
-                              message: dest.label,
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(26),
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    onSelected(index);
-                                  },
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 280),
-                                    curve: Curves.easeOutCubic,
-                                    height: 50,
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: selected ? 12 : 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: selected
-                                          ? colorScheme.secondaryContainer
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(26),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        Icon(
-                                          selected
-                                              ? dest.selectedIcon
-                                              : dest.icon,
-                                          size: 22,
-                                          color: selected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                        Flexible(
-                                          child: AnimatedSize(
-                                            duration: const Duration(
-                                              milliseconds: 240,
-                                            ),
-                                            curve: Curves.easeOutCubic,
-                                            child: selected
-                                                ? Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                          left: 6,
-                                                        ),
-                                                    child: Text(
-                                                      dest.label,
-                                                      maxLines: 1,
-                                                      softWrap: false,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        color: colorScheme
-                                                            .onSecondaryContainer,
-                                                      ),
-                                                    ),
-                                                  )
-                                                : SizedBox(
-                                                    width: 0,
-                                                    height: 1,
-                                                    child: Opacity(
-                                                      opacity: 0,
-                                                      child: Text(dest.label),
-                                                    ),
-                                                  ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            scrimBg.withValues(alpha: 0.0),
+            scrimBg.withValues(alpha: 0.78),
+            scrimBg,
+          ],
+          stops: const <double>[0.0, 0.45, 1.0],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Material(
+              color: colorScheme.surfaceContainerHigh,
+              elevation: isDark ? 6 : 4,
+              shadowColor:
+                  colorScheme.shadow.withValues(alpha: isDark ? 0.45 : 0.18),
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                height: 58,
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List<Widget>.generate(destinations.length, (
+                      index,
+                    ) {
+                      final dest = destinations[index];
+                      final selected = index == selectedIndex;
+                      final fgColor = selected
+                          ? colorScheme.onSecondaryContainer
+                          : colorScheme.onSurfaceVariant;
+
+                      final Widget tabContent = Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: selected ? 14 : 9,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Icon(
+                              selected ? dest.selectedIcon : dest.icon,
+                              size: selected ? 20 : 22,
+                              color: fgColor,
+                            ),
+                            if (selected) ...<Widget>[
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  dest.label,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
+                                      ?.copyWith(
+                                        fontSize: 12.5,
+                                        height: 1.1,
+                                        letterSpacing: -0.1,
+                                        fontWeight: FontWeight.w700,
+                                        color: fgColor,
+                                      ),
                                 ),
                               ),
+                            ],
+                          ],
+                        ),
+                      );
+
+                      final Widget tabBody = Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          key: ValueKey<String>('nav_tab_$index'),
+                          customBorder: const StadiumBorder(),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            onSelected(index);
+                          },
+                          child: AnimatedContainer(
+                            duration: animDuration,
+                            curve: Curves.easeOutCubic,
+                            height: double.infinity,
+                            constraints: const BoxConstraints(minWidth: 42),
+                            decoration: ShapeDecoration(
+                              color: selected
+                                  ? colorScheme.secondaryContainer
+                                  : Colors.transparent,
+                              shape: const StadiumBorder(),
                             ),
+                            child: reducedMotion
+                                ? tabContent
+                                : AnimatedSize(
+                                    duration: animDuration,
+                                    curve: Curves.easeOutCubic,
+                                    alignment: Alignment.center,
+                                    child: tabContent,
+                                  ),
                           ),
-                        );
-                      }),
-                    ),
+                        ),
+                      );
+
+                      final Widget wrapped = Semantics(
+                        selected: selected,
+                        button: true,
+                        label:
+                            '${dest.label}\nTab ${index + 1} of ${destinations.length}',
+                        child: Tooltip(
+                          message: dest.label,
+                          child: tabBody,
+                        ),
+                      );
+
+                      return selected ? Flexible(child: wrapped) : wrapped;
+                    }),
                   ),
                 ),
               ),

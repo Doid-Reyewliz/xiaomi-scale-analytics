@@ -11,7 +11,7 @@ void main() {
       (tester) async {
     final env = await WidgetTestEnv.create();
     await env.pumpApp(tester);
-    await tester.tap(find.text('Dashboard').last);
+    await tester.tap(find.byTooltip('Dashboard').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome to Xiaomi Scale Analytics'), findsOneWidget);
@@ -54,7 +54,7 @@ void main() {
     );
 
     await env.pumpApp(tester, viewportSize: const Size(320, 568));
-    await tester.tap(find.text('Dashboard').last);
+    await tester.tap(find.byTooltip('Dashboard').last);
     await tester.pumpAndSettle();
 
     expect(find.text('76.5 kg'), findsOneWidget);
@@ -73,6 +73,54 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
 
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'DashboardScreen expands and collapses metric details including weight-only note',
+      (tester) async {
+    final env = await WidgetTestEnv.create();
+    final userId = await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+
+    await env.container.read(processMeasurementUseCaseProvider).execute(
+          RawMeasurementData(
+            userId: userId,
+            timestamp: DateTime.utc(2026, 11, 5, 8, 0),
+            weightKg: 76.5,
+            impedanceOhm: null,
+            rawHex: '0226',
+          ),
+        );
+
+    await env.pumpApp(
+      tester,
+      mediaQueryData: const MediaQueryData(disableAnimations: true),
+    );
+    await tester.tap(find.byTooltip('Dashboard').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Estimated without impedance'),
+      findsNothing,
+    );
+
+    final bodyFatCard = find.byKey(const ValueKey<String>('metric_card_body_fat'));
+    await tester.ensureVisible(bodyFatCard);
+    await tester.tap(bodyFatCard);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Target Range: 10–20%'), findsOneWidget);
+    expect(
+      find.textContaining('Estimated without impedance'),
+      findsOneWidget,
+    );
+
+    // Tap again to collapse
+    await tester.tap(bodyFatCard);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Target Range: 10–20%'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

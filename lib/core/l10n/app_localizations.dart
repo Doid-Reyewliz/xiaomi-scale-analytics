@@ -91,10 +91,39 @@ class AppLocalizations {
   String get noImpedance => isRu ? 'Нет импеданса' : 'No Impedance';
   String get startScan => isRu ? 'Начать поиск' : 'Start Scan';
   String get stopScan => isRu ? 'Остановить' : 'Stop Scan';
+  String get retryScan => isRu ? 'Повторить поиск' : 'Retry Scan';
+  String get newWeighIn => isRu ? 'Новый замер' : 'New Weigh-In';
+  String get viewDashboard => isRu ? 'К дашборду' : 'View Dashboard';
   String get scaleBindkey => isRu ? 'Ключ весов' : 'Scale Bindkey';
   String get noProfileWarning => isRu
       ? 'Нет активного профиля. Замеры не будут сохранены.'
       : 'No active profile. Measurements will not be saved.';
+  String get slowScanHint => isRu
+      ? 'Долго нет сигнала: встаньте босиком на весы, чтобы разбудить Bluetooth, или проверьте ключ шифрования S400.'
+      : 'No signal yet: step barefoot onto the scale to wake Bluetooth, or check your S400 bindkey.';
+  String get blePermissionHint => isRu
+      ? 'Проверьте, что Bluetooth включён и приложению выданы разрешения на поиск устройств поблизости.'
+      : 'Check that Bluetooth is turned on and nearby-device permissions are granted.';
+  String get impedanceWaitHint => isRu
+      ? 'Не сходите с весов — до 5 сек (иначе сохранится только вес).'
+      : 'Stay still — up to 5s (falls back to weight-only).';
+  String get committedBreakdownTitle =>
+      isRu ? 'Замер сохранён' : 'Weigh-In Committed';
+  String get liveWeightSemantics =>
+      isRu ? 'Текущий вес на весах' : 'Live scale weight';
+  String committedWeightAnnouncement(String weightText) => isRu
+      ? 'Измерение завершено и сохранено: $weightText'
+      : 'Measurement complete and saved: $weightText';
+
+  // Body composition detail disclosure
+  String get normRangeLabel => isRu ? 'Норма' : 'Target Range';
+  String get estimatedWithoutImpedance => isRu
+      ? 'Оценка без импеданса — встаньте босиком для точного BIA.'
+      : 'Estimated without impedance — step barefoot for full BIA.';
+  String get expandMetricHint =>
+      isRu ? 'Показать детали показателя' : 'Show metric details';
+  String get collapseMetricHint =>
+      isRu ? 'Скрыть детали показателя' : 'Hide metric details';
 
   // Analytics
   String get weekly => isRu ? 'Неделя' : 'Weekly';
@@ -117,6 +146,7 @@ class AppLocalizations {
       : 'Body Fat % vs Muscle Mass';
   String get legendWeight => isRu ? 'Вес' : 'Weight';
   String get legendMovingAvg => isRu ? 'Скольз. среднее' : 'Moving Avg';
+  String get movingAvgShort => isRu ? 'Средн.' : 'Avg';
   String get legendBodyFat => isRu ? 'Жир %' : 'Body Fat %';
   String get legendMuscleMass => isRu ? 'Мышцы' : 'Muscle Mass';
   String get weeklySummary => isRu ? 'Итоги недели' : 'Weekly Summary';
@@ -128,6 +158,21 @@ class AppLocalizations {
   String get minMaxLabel => isRu ? 'Мин / Макс' : 'Min / Max';
   String get vsLastWeek => isRu ? 'К прошлой нед.' : 'vs Last Week';
   String get measurementsLabel => isRu ? 'Замеры' : 'Measurements';
+  String get inspectPreviousPoint =>
+      isRu ? 'Предыдущая точка' : 'Previous data point';
+  String get inspectNextPoint =>
+      isRu ? 'Следующая точка' : 'Next data point';
+  String get inspectClear =>
+      isRu ? 'Сбросить выбор точки' : 'Clear selected point';
+  String get inspectHint => isRu
+      ? 'Нажмите на график или используйте стрелки для выбора замера'
+      : 'Drag across chart or use arrows to inspect each weigh-in';
+  String get singlePointHint => isRu
+      ? 'Добавьте ещё один замер, чтобы увидеть тренд и скользящее среднее.'
+      : 'Add another weigh-in to reveal your trend line and moving average delta.';
+  String pointOfTotal(int current, int total) => isRu
+      ? 'Точка $current из $total'
+      : 'Point $current of $total';
 
   // Export
   String get reportPeriod => isRu ? 'Период отчёта' : 'Report Period';

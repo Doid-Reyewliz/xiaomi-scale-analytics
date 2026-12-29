@@ -10,13 +10,17 @@ import '../../../../core/domain/entities/app_settings.dart';
 import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/domain/providers/core_providers.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/horizon_widgets.dart';
 import '../../../../core/utils/date_locale_utils.dart';
 import '../../../analytics/presentation/providers/analytics_providers.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
 import '../providers/export_providers.dart';
 
-/// Screen 4: Date range selection, report preview, and CSV/PDF export & sharing.
+/// Screen 4: Export, Health Connect sync, and JSON Backup reimagined with a
+/// full-bleed Midnight Violet atmospheric horizon header and sleek dark/gallery
+/// action panels.
 class ExportScreen extends ConsumerWidget {
   const ExportScreen({super.key});
 
@@ -29,6 +33,8 @@ class ExportScreen extends ConsumerWidget {
     final exportState = ref.watch(exportProvider);
     final previewAsync = ref.watch(exportPreviewProvider);
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final colorScheme = Theme.of(context).colorScheme;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
 
     final startText =
         DateLocaleUtils.formatDateForLocale(exportState.start, locale);
@@ -36,244 +42,399 @@ class ExportScreen extends ConsumerWidget {
         DateLocaleUtils.formatDateForLocale(exportState.end, locale);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.navExport),
-      ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          MediaQuery.paddingOf(context).bottom + 24,
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.paddingOf(context).bottom + 108,
         ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                if (activeUser == null)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: <Widget>[
-                          const Text(
-                            'Create a profile before exporting reports.',
-                          ),
-                          FilledButton(
-                            onPressed: () => context.go('/profile'),
-                            child: const Text('Go to Profile'),
-                          ),
-                        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // FULL-BLEED M3 EXPRESSIVE HORIZON HEADER
+            HorizonStageHeader(
+              accentColor: colorScheme.primary,
+              secondaryAccentColor: colorScheme.tertiary,
+              glowAlignment: const Alignment(0.8, 0.2),
+              reducedMotion: reducedMotion,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          l10n.navExport,
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.7,
+                              ),
+                        ),
                       ),
-                    ),
-                  )
-                else ...<Widget>[
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            l10n.reportPeriod,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          SegmentedButton<ReportPeriod>(
-                            segments: <ButtonSegment<ReportPeriod>>[
-                              ButtonSegment<ReportPeriod>(
-                                value: ReportPeriod.weekly,
-                                label: Text(l10n.weekly),
-                                icon: const Icon(Icons.calendar_view_week),
+                      if (activeUser != null) ...<Widget>[
+                        const SizedBox(height: 14),
+                        SegmentedButton<ReportPeriod>(
+                          expandedInsets: EdgeInsets.zero,
+                          segments: <ButtonSegment<ReportPeriod>>[
+                            ButtonSegment<ReportPeriod>(
+                              value: ReportPeriod.weekly,
+                              label: Text(
+                                l10n.weekly,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              ButtonSegment<ReportPeriod>(
-                                value: ReportPeriod.monthly,
-                                label: Text(l10n.monthly),
-                                icon: const Icon(Icons.calendar_month),
+                              icon:
+                                  const Icon(Icons.calendar_view_week_rounded),
+                            ),
+                            ButtonSegment<ReportPeriod>(
+                              value: ReportPeriod.monthly,
+                              label: Text(
+                                l10n.monthly,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ],
-                            selected: <ReportPeriod>{exportState.period},
-                            onSelectionChanged: (selection) {
-                              if (selection.isNotEmpty) {
-                                ref
-                                    .read(exportProvider.notifier)
-                                    .applyPreset(selection.first);
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            key: const ValueKey<String>('export_date_range_btn'),
+                              icon: const Icon(Icons.calendar_month_rounded),
+                            ),
+                          ],
+                          selected: <ReportPeriod>{exportState.period},
+                          onSelectionChanged: (selection) {
+                            if (selection.isNotEmpty) {
+                              ref
+                                  .read(exportProvider.notifier)
+                                  .applyPreset(selection.first);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey<String>(
+                              'export_date_range_btn',
+                            ),
                             onPressed: () => _pickDateRange(
                               context,
                               ref,
                               exportState.start,
                               exportState.end,
                             ),
-                            icon: const Icon(Icons.date_range),
-                            label: Text('$startText – $endText'),
+                            icon: const Icon(
+                              Icons.date_range_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              '$startText – $endText',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
+                        ),
+                        const SizedBox(height: 16),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
                             l10n.reportPreviewFor(activeUser.name),
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(
+                                  color: colorScheme.onSurface
+                                      .withValues(alpha: 0.85),
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
-                          const SizedBox(height: 12),
-                          previewAsync.when(
-                            loading: () => const Text('Loading preview...'),
-                            error: (error, _) =>
-                                Text('Preview unavailable: $error'),
-                            data: (preview) => Wrap(
-                              spacing: 24,
-                              runSpacing: 12,
+                        ),
+                        const SizedBox(height: 10),
+                        previewAsync.when(
+                          loading: () => const Text('Loading preview...'),
+                          error: (error, _) =>
+                              Text('Preview unavailable: $error'),
+                          data: (preview) {
+                            final hasSteps = preview.avgStepsPerDay != null;
+                            final hasSleep = preview.avgSleepHours != null;
+                            return Column(
                               children: <Widget>[
-                                _PreviewMetric(
-                                  label: l10n.measurementsLabel,
-                                  value: '${preview.measurementCount}',
+                                Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: _PreviewMetric(
+                                        label: l10n.measurementsLabel,
+                                        value: '${preview.measurementCount}',
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: _PreviewMetric(
+                                        label: l10n.averageWeight,
+                                        value: preview.avgWeightKg == null
+                                            ? '--'
+                                            : settings.formatWeight(
+                                                preview.avgWeightKg!,
+                                              ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                _PreviewMetric(
-                                  label: l10n.averageWeight,
-                                  value: preview.avgWeightKg == null
-                                      ? '--'
-                                      : settings.formatWeight(
-                                          preview.avgWeightKg!,
+                                if (hasSteps || hasSleep) ...<Widget>[
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: <Widget>[
+                                      if (hasSteps)
+                                        Expanded(
+                                          child: _PreviewMetric(
+                                            label: l10n.avgStepsPerDay,
+                                            value:
+                                                '${preview.avgStepsPerDay!.round()}',
+                                          ),
                                         ),
-                                ),
-                                _PreviewMetric(
-                                  label: l10n.rangeLabel,
-                                  value: '$startText – $endText',
-                                ),
-                                if (preview.avgStepsPerDay != null)
-                                  _PreviewMetric(
-                                    label: l10n.avgStepsPerDay,
-                                    value:
-                                        '${preview.avgStepsPerDay!.round()}',
+                                      if (hasSteps && hasSleep)
+                                        const SizedBox(width: 10),
+                                      if (hasSleep)
+                                        Expanded(
+                                          child: _PreviewMetric(
+                                            label: l10n.avgSleep,
+                                            value:
+                                                '${preview.avgSleepHours!.toStringAsFixed(1)} hrs',
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                if (preview.avgSleepHours != null)
-                                  _PreviewMetric(
-                                    label: l10n.avgSleep,
-                                    value:
-                                        '${preview.avgSleepHours!.toStringAsFixed(1)} hrs',
+                                ],
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (activeUser == null)
+                        HorizonPanel(
+                          borderRadius: 24,
+                          padding: const EdgeInsets.all(20),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 12,
+                            runSpacing: 10,
+                            children: <Widget>[
+                              const Text(
+                                'Create a profile before exporting reports.',
+                              ),
+                              FilledButton(
+                                onPressed: () => context.go('/profile'),
+                                child: const Text('Go to Profile'),
+                              ),
+                            ],
+                          ),
+                        )
+                      else ...<Widget>[
+                        HorizonPanel(
+                          borderRadius: 28,
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: FilledButton.icon(
+                                      key: const ValueKey<String>(
+                                        'export_csv_btn',
+                                      ),
+                                      onPressed: exportState.isLoading
+                                          ? null
+                                          : () => ref
+                                              .read(exportProvider.notifier)
+                                              .exportCsv(
+                                                userId: activeUser.id!,
+                                                locale: locale,
+                                              ),
+                                      icon: const Icon(
+                                        Icons.table_chart_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        l10n.exportCsv,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
                                   ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: FilledButton.tonalIcon(
+                                      key: const ValueKey<String>(
+                                        'export_pdf_btn',
+                                      ),
+                                      onPressed: exportState.isLoading
+                                          ? null
+                                          : () => ref
+                                              .read(exportProvider.notifier)
+                                              .exportPdf(
+                                                userId: activeUser.id!,
+                                              ),
+                                      icon: const Icon(
+                                        Icons.picture_as_pdf_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        l10n.exportPdf,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      key: const ValueKey<String>(
+                                        'export_share_btn',
+                                      ),
+                                      onPressed: exportState.isLoading
+                                          ? null
+                                          : () => ref
+                                              .read(exportProvider.notifier)
+                                              .share(
+                                                userId: activeUser.id!,
+                                                subject:
+                                                    'Xiaomi Scale Report (${activeUser.name})',
+                                              ),
+                                      icon: const Icon(
+                                        Icons.ios_share_rounded,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        l10n.share,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      key: const ValueKey<String>(
+                                        'export_save_btn',
+                                      ),
+                                      onPressed: exportState.isLoading
+                                          ? null
+                                          : () => ref
+                                              .read(exportProvider.notifier)
+                                              .saveToFiles(
+                                                userId: activeUser.id!,
+                                              ),
+                                      icon: const Icon(
+                                        Icons.save_alt_rounded,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        l10n.saveToFiles,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _HealthConnectCard(
+                          userId: activeUser.id!,
+                          isLoading: exportState.isLoading,
+                        ),
+                        const SizedBox(height: 14),
+                        const _BackupRestoreCard(),
+                        if (exportState.errorMessage != null) ...<Widget>[
+                          const SizedBox(height: 14),
+                          HorizonPanel(
+                            key: const ValueKey<String>('export_error_card'),
+                            borderRadius: 18,
+                            padding: const EdgeInsets.all(14),
+                            accentColor: colorScheme.error,
+                            child: Row(
+                              children: <Widget>[
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 18,
+                                  color: colorScheme.error,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    exportState.errorMessage!,
+                                    style: TextStyle(
+                                      color: colorScheme.onSurface,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: <Widget>[
-                      FilledButton.icon(
-                        key: const ValueKey<String>('export_csv_btn'),
-                        onPressed: exportState.isLoading
-                            ? null
-                            : () => ref.read(exportProvider.notifier).exportCsv(
-                                  userId: activeUser.id!,
-                                  locale: locale,
+                        if (exportState.statusMessage != null) ...<Widget>[
+                          const SizedBox(height: 14),
+                          HorizonPanel(
+                            key: const ValueKey<String>('export_status_card'),
+                            borderRadius: 18,
+                            padding: const EdgeInsets.all(14),
+                            accentColor: AppTheme.colorForNormScheme(
+                              NormStatus.normal,
+                              colorScheme,
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 18,
+                                  color: AppTheme.colorForNormScheme(
+                                    NormStatus.normal,
+                                    colorScheme,
+                                  ),
                                 ),
-                        icon: const Icon(Icons.table_chart_outlined),
-                        label: Text(l10n.exportCsv),
-                      ),
-                      FilledButton.tonalIcon(
-                        key: const ValueKey<String>('export_pdf_btn'),
-                        onPressed: exportState.isLoading
-                            ? null
-                            : () => ref
-                                .read(exportProvider.notifier)
-                                .exportPdf(userId: activeUser.id!),
-                        icon: const Icon(Icons.picture_as_pdf_outlined),
-                        label: Text(l10n.exportPdf),
-                      ),
-                      OutlinedButton.icon(
-                        key: const ValueKey<String>('export_share_btn'),
-                        onPressed: exportState.isLoading
-                            ? null
-                            : () => ref.read(exportProvider.notifier).share(
-                                  userId: activeUser.id!,
-                                  subject:
-                                      'Xiaomi Scale Report (${activeUser.name})',
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    exportState.statusMessage!,
+                                    style: TextStyle(
+                                      color: colorScheme.onSurface,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
                                 ),
-                        icon: const Icon(Icons.ios_share),
-                        label: Text(l10n.share),
-                      ),
-                      OutlinedButton.icon(
-                        key: const ValueKey<String>('export_save_btn'),
-                        onPressed: exportState.isLoading
-                            ? null
-                            : () => ref
-                                .read(exportProvider.notifier)
-                                .saveToFiles(userId: activeUser.id!),
-                        icon: const Icon(Icons.save_alt),
-                        label: Text(l10n.saveToFiles),
-                      ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  _HealthConnectCard(
-                    userId: activeUser.id!,
-                    isLoading: exportState.isLoading,
-                  ),
-                  const SizedBox(height: 16),
-                  const _BackupRestoreCard(),
-                  if (exportState.errorMessage != null) ...<Widget>[
-                    const SizedBox(height: 16),
-                    Card(
-                      key: const ValueKey<String>('export_error_card'),
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(
-                          exportState.errorMessage!,
-                          style: TextStyle(
-                            color:
-                                Theme.of(context).colorScheme.onErrorContainer,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (exportState.statusMessage != null) ...<Widget>[
-                    const SizedBox(height: 16),
-                    Card(
-                      key: const ValueKey<String>('export_status_card'),
-                      color: Theme.of(context).colorScheme.secondaryContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Text(
-                          exportState.statusMessage!,
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSecondaryContainer,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -323,95 +484,114 @@ class _HealthConnectCard extends ConsumerWidget {
     final String subtitle;
     final IconData badgeIcon;
     final Color badgeColor;
+    final Color badgeBg;
     if (status == null) {
       subtitle = 'Checking Health Connect availability...';
-      badgeIcon = Icons.sync;
+      badgeIcon = Icons.sync_rounded;
       badgeColor = colorScheme.onSurfaceVariant;
+      badgeBg = colorScheme.surfaceContainerLow;
     } else if (!status.available) {
       subtitle = 'Available on Android devices with Health Connect';
       badgeIcon = Icons.health_and_safety_outlined;
       badgeColor = colorScheme.onSurfaceVariant;
+      badgeBg = colorScheme.surfaceContainerLow;
     } else if (status.hasAllPermissions) {
       subtitle =
           'Auto-sync on · Weight, BIA, Steps & Sleep included in CSV/PDF exports (${status.grantedCount}/${status.requiredCount})';
-      badgeIcon = Icons.verified_outlined;
-      badgeColor = colorScheme.primary;
+      badgeIcon = Icons.verified_rounded;
+      badgeColor = AppTheme.colorForNormScheme(NormStatus.normal, colorScheme);
+      badgeBg =
+          AppTheme.containerColorForNormScheme(NormStatus.normal, colorScheme);
     } else if (status.canSync) {
       subtitle =
           'Partially connected (${status.grantedCount}/${status.requiredCount}) — tap to grant Sleep & Steps for exports';
-      badgeIcon = Icons.health_and_safety;
-      badgeColor = colorScheme.tertiary;
+      badgeIcon = Icons.health_and_safety_rounded;
+      badgeColor = AppTheme.colorForNormScheme(NormStatus.high, colorScheme);
+      badgeBg =
+          AppTheme.containerColorForNormScheme(NormStatus.high, colorScheme);
     } else {
       subtitle =
           'Sync weight & BIA to Health Connect and include Sleep & Steps in exports';
       badgeIcon = Icons.health_and_safety_outlined;
-      badgeColor = colorScheme.secondary;
+      badgeColor = AppTheme.colorForNormScheme(NormStatus.low, colorScheme);
+      badgeBg =
+          AppTheme.containerColorForNormScheme(NormStatus.low, colorScheme);
     }
 
-    return Card(
+    return HorizonPanel(
       key: const ValueKey<String>('health_connect_card'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Icon(badgeIcon, color: badgeColor),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Health Connect',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
+      accentColor: status?.hasAllPermissions == true ? badgeColor : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                child: Icon(badgeIcon, size: 20, color: badgeColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Health Connect',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('export_health_connect_sync_btn'),
+                onPressed: isLoading
+                    ? null
+                    : () => ref
+                        .read(exportProvider.notifier)
+                        .syncToHealthConnect(userId: userId),
+                icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                label: Text(
+                  status?.hasAllPermissions == true
+                      ? l10n.syncHealthConnect
+                      : (status?.canSync == true
+                          ? l10n.grantSleepStepsSync
+                          : l10n.connectAndSync),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (status?.available == true) ...<Widget>[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey<String>(
+                    'export_health_connect_settings_btn',
                   ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: <Widget>[
-                FilledButton.tonalIcon(
-                  key: const ValueKey<String>('export_health_connect_sync_btn'),
                   onPressed: isLoading
                       ? null
                       : () => ref
                           .read(exportProvider.notifier)
-                          .syncToHealthConnect(userId: userId),
-                  icon: const Icon(Icons.cloud_upload_outlined),
+                          .openHealthConnectSettings(),
+                  icon: const Icon(Icons.settings_outlined, size: 18),
                   label: Text(
-                    status?.hasAllPermissions == true
-                        ? l10n.syncHealthConnect
-                        : (status?.canSync == true
-                            ? l10n.grantSleepStepsSync
-                            : l10n.connectAndSync),
+                    l10n.hcSettings,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (status?.available == true)
-                  OutlinedButton.icon(
-                    key: const ValueKey<String>(
-                      'export_health_connect_settings_btn',
-                    ),
-                    onPressed: isLoading
-                        ? null
-                        : () => ref
-                            .read(exportProvider.notifier)
-                            .openHealthConnectSettings(),
-                    icon: const Icon(Icons.settings_outlined),
-                    label: Text(l10n.hcSettings),
-                  ),
               ],
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -449,7 +629,8 @@ class _BackupRestoreCardState extends ConsumerState<_BackupRestoreCard> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _message = 'Backup created: ${file.path.split(Platform.pathSeparator).last}';
+        _message =
+            'Backup created: ${file.path.split(Platform.pathSeparator).last}';
       });
     } catch (e) {
       if (!mounted) return;
@@ -529,77 +710,97 @@ class _BackupRestoreCardState extends ConsumerState<_BackupRestoreCard> {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return HorizonPanel(
       key: const ValueKey<String>('export_backup_restore_card'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Icon(Icons.backup_outlined, color: colorScheme.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.backupRestoreTitle,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.backupRestoreSubtitle,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            ),
-            CheckboxListTile(
-              key: const ValueKey<String>('backup_include_keys_checkbox'),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Text(
-                l10n.includeScaleKeys,
-                style: Theme.of(context).textTheme.bodySmall,
+                child: Icon(
+                  Icons.backup_outlined,
+                  size: 20,
+                  color: colorScheme.onPrimaryContainer,
+                ),
               ),
-              value: _includeScaleKeys,
-              onChanged: _busy
-                  ? null
-                  : (v) => setState(() => _includeScaleKeys = v ?? false),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: <Widget>[
-                FilledButton.tonalIcon(
-                  key: const ValueKey<String>('export_json_backup_btn'),
-                  onPressed: _busy ? null : _exportBackup,
-                  icon: const Icon(Icons.download_outlined),
-                  label: Text(l10n.exportBackup),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  l10n.backupRestoreTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('restore_json_backup_btn'),
-                  onPressed: _busy ? null : _restoreBackup,
-                  icon: const Icon(Icons.restore_outlined),
-                  label: Text(l10n.restoreBackup),
-                ),
-              ],
-            ),
-            if (_message != null) ...<Widget>[
-              const SizedBox(height: 10),
-              Text(
-                _message!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.backupRestoreSubtitle,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          CheckboxListTile(
+            key: const ValueKey<String>('backup_include_keys_checkbox'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              l10n.includeScaleKeys,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            value: _includeScaleKeys,
+            onChanged: _busy
+                ? null
+                : (v) => setState(() => _includeScaleKeys = v ?? false),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey<String>('export_json_backup_btn'),
+                  onPressed: _busy ? null : _exportBackup,
+                  icon: const Icon(Icons.download_outlined, size: 18),
+                  label: Text(
+                    l10n.exportBackup,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey<String>('restore_json_backup_btn'),
+                  onPressed: _busy ? null : _restoreBackup,
+                  icon: const Icon(Icons.restore_outlined, size: 18),
+                  label: Text(
+                    l10n.restoreBackup,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_message != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              _message!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -613,24 +814,44 @@ class _PreviewMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 3),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.onSurface,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
               ),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-      ],
+      ),
     );
   }
 }

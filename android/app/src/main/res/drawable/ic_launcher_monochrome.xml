@@ -5,38 +5,24 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Monochrome outline of scale body for Android 13-17 Themed Icons -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#000000"
-        android:strokeWidth="4.2"
-        android:pathData="M39,28 L69,28 C75.6,28 81,33.4 81,40 L81,68 C81,74.6 75.6,80 69,80 L39,80 C32.4,80 27,74.6 27,68 L27,40 C27,33.4 32.4,28 39,28 Z" />
-
-    <!-- Arc gauge -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#000000"
-        android:strokeWidth="4.2"
-        android:strokeLineCap="round"
-        android:pathData="M38.5,53.5 A16,16 0 0,1 69.5,53.5" />
-
-    <!-- Needle & pivot -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#000000"
-        android:strokeWidth="3.0"
-        android:strokeLineCap="round"
-        android:pathData="M54,54.5 L58,43.5" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M54,51.7 A2.8,2.8 0 1,0 54,57.3 A2.8,2.8 0 1,0 54,51.7 Z" />
-
-    <!-- Analytics trend line -->
+    <!-- Monochrome scale outline for Android 13+ Themed Icons (48x48 optical glyph) -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#000000"
         android:strokeWidth="3.6"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M36,71 L46,66.5 L54,69.5 L64,63.5 L72,66" />
+        android:pathData="M38,30 L70,30 A8,8 0 0,1 78,38 L78,70 A8,8 0 0,1 70,78 L38,78 A8,8 0 0,1 30,70 L30,38 A8,8 0 0,1 38,30 Z" />
+
+    <!-- Four circular BIA electrodes -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M39,34.2 A4.8,4.8 0 1,0 39,43.8 A4.8,4.8 0 1,0 39,34.2 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M69,34.2 A4.8,4.8 0 1,0 69,43.8 A4.8,4.8 0 1,0 69,34.2 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M39,64.2 A4.8,4.8 0 1,0 39,73.8 A4.8,4.8 0 1,0 39,64.2 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M69,64.2 A4.8,4.8 0 1,0 69,73.8 A4.8,4.8 0 1,0 69,64.2 Z" />
 </vector>

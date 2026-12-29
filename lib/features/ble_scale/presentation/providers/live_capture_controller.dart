@@ -241,6 +241,20 @@ class LiveCaptureController extends Notifier<LiveCaptureState> {
     }
   }
 
+  /// Clears the previous committed weigh-in and starts a fresh BLE scan.
+  Future<void> resetSessionAndScan() async {
+    if (_disposed || !ref.mounted) return;
+    _sessionManager.reset();
+    state = state.copyWith(
+      sessionState: ScaleSessionState.scanning,
+      clearLatestReading: true,
+      clearSavedMeasurement: true,
+      clearSaveNotice: true,
+      clearBleError: true,
+    );
+    await startScan();
+  }
+
   /// Resolves a pending ambiguous multi-user profile selection dialog.
   void resolveAmbiguousProfile(UserProfile? chosen) {
     final completer = _ambiguousChoiceCompleter;

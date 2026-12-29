@@ -21,7 +21,7 @@ Offline-first Flutter Android application for **Xiaomi / Mijia BLE scales** (inc
   - Persists active profile, completion sound, weight units (`kg`/`lb`), theme (`System`/`Light`/`Dark`), and language (`Auto`/`EN`/`RU`) in `AppSettings`.
   - Atomic JSON Backup & Restore UI with an opt-in **Include scale bindkeys** toggle (excluded by default for privacy).
 - **Material 3 Expressive & Android 17 Frosted Glass**
-  - Live-reactive Android 12+ Material You dynamic wallpaper palette (`DynamicSchemeVariant.expressive`), Light & Dark modes, Floating Frosted-Glass Expanding-Pill Navigation Bar (adapting to `NavigationRail` on wide/landscape screens), and Google-style Frosted Glass adaptive launcher icon with monochrome themed-icon support.
+  - Live-reactive Android 12+ Material You dynamic wallpaper palette (`DynamicSchemeVariant.expressive`), Light & Dark modes, Floating Frosted-Glass Expanding-Pill Navigation Bar (adapting to `NavigationRail` on wide/landscape screens), and minimalist Xiaomi S400 adaptive launcher icon with monochrome themed-icon support.
 
 ## Development & Verification
 

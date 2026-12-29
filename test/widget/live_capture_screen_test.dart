@@ -67,7 +67,7 @@ void main() {
         .upsertUser(WidgetTestEnv.sampleUser());
 
     await env.pumpApp(tester);
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
 
     // Unstabilized reading
@@ -178,7 +178,7 @@ void main() {
     );
     await env.pumpApp(tester);
 
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
 
     expect(
@@ -225,12 +225,12 @@ void main() {
     expect(ble.startScanCount, 1);
 
     // Leave Live Capture -> stops scan
-    await tester.tap(find.text('Dashboard').last);
+    await tester.tap(find.byTooltip('Dashboard').last);
     await tester.pumpAndSettle();
     expect(ble.stopScanCount, 1);
 
     // Return to Live Capture -> restarts scan
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
     expect(ble.startScanCount, 2);
 
@@ -290,7 +290,7 @@ void main() {
     await env.pumpApp(tester);
 
     // 1. Initial entry fails startScan() -> shows BLE Error banner and keeps Start Scan enabled
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
 
     expect(ble.startScanCount, 1);
@@ -321,9 +321,9 @@ void main() {
     );
 
     // 4. Switch to Dashboard and back -> re-entry clears stale error
-    await tester.tap(find.text('Dashboard').last);
+    await tester.tap(find.byTooltip('Dashboard').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
 
     expect(ble.startScanCount, 3);
@@ -343,7 +343,7 @@ void main() {
         .upsertUser(WidgetTestEnv.sampleUser());
     await env.pumpApp(tester);
 
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
 
     // Stabilized reading with impedance
@@ -391,7 +391,7 @@ void main() {
     final env = await WidgetTestEnv.create();
     await env.pumpApp(tester);
 
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
 
     // Open Scale Setup dialog from AppBar action button
@@ -452,7 +452,7 @@ void main() {
     final env = await WidgetTestEnv.create(bleOverride: ble);
     await env.pumpApp(tester);
 
-    await tester.tap(find.text('Live Capture').last);
+    await tester.tap(find.byTooltip('Live Capture').last);
     await tester.pumpAndSettle();
 
     // 1. No active profile -> completed reading does not save or play sound
@@ -521,5 +521,132 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.volume_up_outlined), findsOneWidget);
     expect(env.soundService.playCount, 1);
+  });
+
+  testWidgets(
+      'LiveCaptureScreen shows slow-scan hint, retry button, impedance progress, and committed breakdown reset',
+      (tester) async {
+    final ble = _ErrorInjectingBleDataSource();
+    addTearDown(ble.dispose);
+
+    final env = await WidgetTestEnv.create(bleOverride: ble);
+    await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+    await env.pumpApp(tester);
+
+    // Slow-scan hint appears after 12s without readings
+    await tester.pump(const Duration(seconds: 13));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('live_slow_scan_hint')), findsOneWidget);
+
+    // Mid-scan BLE error shows permission hint and Retry Scan button
+    ble.emitConnectionState(BleConnectionState.error);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('live_retry_scan_btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('live_slow_scan_hint')), findsNothing);
+    expect(
+      find.textContaining('nearby-device permissions'),
+      findsOneWidget,
+    );
+
+    // Tap Retry Scan clears error and restarts scanning
+    await tester.tap(find.byKey(const ValueKey<String>('live_retry_scan_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('live_ble_error_card')), findsNothing);
+
+    // Stabilized reading awaiting BIA displays determinate progress bar
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 74.0,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 9, 0),
+        isStabilized: true,
+        isImpedanceCompleted: false,
+        weightRemoved: false,
+        rawHex: '0226EA070B0A0900004E1D0000',
+        deviceName: 'MIBFS',
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.byKey(const ValueKey<String>('live_impedance_progress')),
+      findsOneWidget,
+    );
+
+    // Complete reading reveals committed breakdown card
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 74.0,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 9, 0),
+        isStabilized: true,
+        isImpedanceCompleted: true,
+        weightRemoved: false,
+        impedanceOhm: 480,
+        rawHex: '0226EA070B0A090000E0014E1D',
+        deviceName: 'MIBFS',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('live_committed_breakdown_card')),
+      findsOneWidget,
+    );
+
+    // New Weigh-In resets session & clears committed breakdown card
+    final newBtn = find.byKey(const ValueKey<String>('live_new_weigh_in_btn'));
+    await tester.ensureVisible(newBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(newBtn);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('live_committed_breakdown_card')),
+      findsNothing,
+    );
+    expect(find.text('--.-'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('LiveCaptureScreen renders impedance state safely with reduced motion',
+      (tester) async {
+    final ble = _ErrorInjectingBleDataSource();
+    addTearDown(ble.dispose);
+
+    final env = await WidgetTestEnv.create(bleOverride: ble);
+    await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+    await env.pumpApp(
+      tester,
+      mediaQueryData: const MediaQueryData(disableAnimations: true),
+    );
+
+    ble.emitReading(
+      BleScaleReading(
+        weightKg: 73.5,
+        unit: WeightUnit.kg,
+        timestamp: DateTime.utc(2026, 11, 10, 9, 10),
+        isStabilized: true,
+        isImpedanceCompleted: false,
+        weightRemoved: false,
+        rawHex: '0226EA070B0A090A004E1D0000',
+        deviceName: 'MIBFS',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('live_impedance_progress')),
+      findsOneWidget,
+    );
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('live_impedance_progress')),
+        matching: find.byType(LinearProgressIndicator),
+      ),
+    );
+    expect(bar.value, isNotNull);
+    expect(tester.takeException(), isNull);
   });
 }

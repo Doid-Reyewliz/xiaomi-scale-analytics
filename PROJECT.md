@@ -168,7 +168,7 @@
 - **Android Health Connect (`connect-client:1.1.0`):**
   - Automatic post-weigh-in upload + 30-day idempotent launch catch-up sync for Weight, Body Fat, Lean Body Mass, Bone Mass, Body Water Mass, and BMR.
   - Daily **Steps** (`StepsRecord`) and **Sleep** (`SleepSessionRecord`) import surfaced on Dashboard (8th card), Export preview, CSV (`Steps`, `Sleep (hrs)`), and single-page A4 PDF dashboard.
-- **Material 3 Expressive & Android 17 Frosted Glass:** Live-reactive Android 12+ Material You palette (`system_accent1/2/3_500`, `DynamicSchemeVariant.expressive`), Light/Dark adaptive themes, Floating Frosted-Glass Expanding-Pill Navigation Bar (`NavigationRail` on wide screens), compact 2×4 Dashboard grid, rounded Legend tooltips on `fl_chart`, and Google-style Frosted Glass adaptive + monochrome launcher icon.
+- **Material 3 Expressive & Android 17 Frosted Glass:** Live-reactive Android 12+ Material You palette (`system_accent1/2/3_500`, `DynamicSchemeVariant.expressive`), Light/Dark adaptive themes, Floating Frosted-Glass Expanding-Pill Navigation Bar (`NavigationRail` on wide screens), compact 2×4 Dashboard grid, rounded Legend tooltips on `fl_chart`, and minimalist Xiaomi S400 adaptive + monochrome launcher icon.
 - **Persistence, History & Architecture:**
   - Drift v4 `AppSettings` table (active profile, sound, `kg`/`lb`, theme mode, `Auto`/`EN`/`RU` locale).
   - Local-time week/month boundaries with full WoW/MoM recalculation on delete, profile reassignment, manual entry, backdated entry, or profile biometric edits.

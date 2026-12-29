@@ -7,6 +7,7 @@ import '../../../../core/domain/entities/measurement.dart';
 import '../../../../core/domain/entities/user_profile.dart';
 import '../../../../core/domain/providers/core_providers.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/horizon_widgets.dart';
 import '../../../../core/utils/date_locale_utils.dart';
 import '../../../analytics/presentation/providers/analytics_providers.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
@@ -262,12 +263,23 @@ class _MeasurementHistorySheetState
                         if (item.raw.rawHex == 'MANUAL') 'Manual',
                       ];
 
-                      return Card(
+                      return HorizonPanel(
+                        borderRadius: 18,
+                        padding: EdgeInsets.zero,
                         child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
                           title: Text(
                             settings.formatWeight(item.raw.weightKg),
                             style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                           ),
                           subtitle: Text(
                             detailParts.join('\n'),

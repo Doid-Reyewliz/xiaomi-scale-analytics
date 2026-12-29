@@ -59,7 +59,7 @@ void main() {
         .upsertUser(WidgetTestEnv.sampleUser());
 
     await env.pumpApp(tester, viewportSize: const Size(320, 568));
-    await tester.tap(find.text('Export').last);
+    await tester.tap(find.byTooltip('Export').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Report Preview (Alex)'), findsOneWidget);
@@ -144,7 +144,7 @@ void main() {
         .upsertUser(WidgetTestEnv.sampleUser());
 
     await env.pumpApp(tester, viewportSize: const Size(412, 915));
-    await tester.tap(find.text('Export').last);
+    await tester.tap(find.byTooltip('Export').last);
     await tester.pumpAndSettle();
 
     final shareBtn = find.byKey(const ValueKey<String>('export_share_btn'));

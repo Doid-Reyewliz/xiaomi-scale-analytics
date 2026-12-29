@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:ui' show Size;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +95,7 @@ class WidgetTestEnv {
   Future<void> pumpApp(
     WidgetTester tester, {
     Size? viewportSize,
+    MediaQueryData? mediaQueryData,
   }) async {
     if (viewportSize != null) {
       tester.view.physicalSize = viewportSize;
@@ -103,6 +104,13 @@ class WidgetTestEnv {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
+    }
+    if (mediaQueryData?.disableAnimations == true) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
     }
 
     await tester.pumpWidget(

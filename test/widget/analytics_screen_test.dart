@@ -1,4 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaomi_scale_analytics/core/domain/entities/measurement.dart';
 import 'package:xiaomi_scale_analytics/core/domain/providers/core_providers.dart';
@@ -14,7 +16,7 @@ void main() {
         .upsertUser(WidgetTestEnv.sampleUser());
 
     await env.pumpApp(tester);
-    await tester.tap(find.text('Analytics').last);
+    await tester.tap(find.byTooltip('Analytics').last);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
 
@@ -42,7 +44,7 @@ void main() {
     );
 
     await env.pumpApp(tester);
-    await tester.tap(find.text('Analytics').last);
+    await tester.tap(find.byTooltip('Analytics').last);
     await tester.pumpAndSettle();
 
     expect(find.byType(LineChart), findsNWidgets(2));
@@ -96,7 +98,7 @@ void main() {
     );
 
     await env.pumpApp(tester);
-    await tester.tap(find.text('Analytics').last);
+    await tester.tap(find.byTooltip('Analytics').last);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
 
@@ -130,7 +132,7 @@ void main() {
     }
 
     await env.pumpApp(tester);
-    await tester.tap(find.text('Analytics').last);
+    await tester.tap(find.byTooltip('Analytics').last);
     await tester.pumpAndSettle();
 
     final charts = tester.widgetList<LineChart>(find.byType(LineChart)).toList();
@@ -187,6 +189,86 @@ void main() {
     ]);
     expect(compTooltipItems[0]?.text, contains('Body Fat: 14.7%'));
     expect(compTooltipItems[1]?.text, contains('Muscle Mass: 52.4 kg'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'AnalyticsScreen shows single-point hint and supports accessible point inspector stepping',
+      (tester) async {
+    final env = await WidgetTestEnv.create();
+    final userId = await env.container
+        .read(userRepositoryProvider)
+        .upsertUser(WidgetTestEnv.sampleUser());
+
+    final useCase = env.container.read(processMeasurementUseCaseProvider);
+    await useCase.execute(
+      RawMeasurementData(
+        userId: userId,
+        timestamp: DateTime.utc(2026, 11, 1, 8, 0),
+        weightKg: 75.0,
+        impedanceOhm: 500,
+        rawHex: '0226',
+      ),
+    );
+
+    await env.pumpApp(tester);
+    await tester.tap(find.byTooltip('Analytics').last);
+    await tester.pumpAndSettle();
+
+    // Single-point guidance shown
+    expect(
+      find.textContaining('Add another weigh-in'),
+      findsOneWidget,
+    );
+
+    // Add two more measurements to enable stepping
+    await useCase.execute(
+      RawMeasurementData(
+        userId: userId,
+        timestamp: DateTime.utc(2026, 11, 2, 8, 0),
+        weightKg: 74.5,
+        impedanceOhm: 498,
+        rawHex: '0226',
+      ),
+    );
+    await useCase.execute(
+      RawMeasurementData(
+        userId: userId,
+        timestamp: DateTime.utc(2026, 11, 3, 8, 0),
+        weightKg: 74.2,
+        impedanceOhm: 495,
+        rawHex: '0226',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Add another weigh-in'), findsNothing);
+
+    final nextBtn = find.byKey(const ValueKey<String>('analytics_next_point_btn'));
+    await tester.ensureVisible(nextBtn);
+    await tester.tap(nextBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('75.0 kg'), findsOneWidget);
+    final chart = tester.widgetList<LineChart>(find.byType(LineChart)).first;
+    expect(chart.data.extraLinesData.verticalLines, hasLength(1));
+
+    await tester.tap(nextBtn);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('74.5 kg (-0.5 kg)'), findsOneWidget);
+
+    final prevBtn = find.byKey(const ValueKey<String>('analytics_prev_point_btn'));
+    await tester.tap(prevBtn);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.0 kg'), findsOneWidget);
+
+    final clearBtn =
+        find.byKey(const ValueKey<String>('analytics_clear_inspect_btn'));
+    await tester.tap(clearBtn);
+    await tester.pumpAndSettle();
+    final clearedChart =
+        tester.widgetList<LineChart>(find.byType(LineChart)).first;
+    expect(clearedChart.data.extraLinesData.verticalLines, isEmpty);
     expect(tester.takeException(), isNull);
   });
 }
