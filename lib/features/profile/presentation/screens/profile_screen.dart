@@ -7,6 +7,7 @@ import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/domain/entities/user_profile.dart';
 import '../../../../core/domain/providers/core_providers.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/horizon_widgets.dart';
 import '../../../../core/utils/date_locale_utils.dart';
 import '../../../analytics/presentation/providers/analytics_providers.dart';
@@ -85,14 +86,14 @@ class ProfileScreen extends ConsumerWidget {
                               'profile_scale_setup_btn',
                             ),
                             tooltip: 'Scale Setup / Bindkey',
-                            icon: Icons.vpn_key_outlined,
+                            customIcon: AppIconGlyph.bindkey,
                             onPressed: () =>
                                 showScaleConfigDialog(context, ref),
                           ),
                           const SizedBox(width: 8),
                           HorizonGlassButton(
                             tooltip: 'Add Profile',
-                            icon: Icons.person_add_alt_1_outlined,
+                            customIcon: AppIconGlyph.addProfile,
                             onPressed: () =>
                                 _showProfileFormDialog(context, ref),
                           ),

@@ -14,6 +14,7 @@ import '../../../../core/domain/entities/scale_config.dart';
 import '../../../../core/domain/entities/user_profile.dart';
 import '../../../../core/domain/providers/core_providers.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/horizon_widgets.dart';
 import '../../../profile/presentation/providers/user_providers.dart';
@@ -286,9 +287,9 @@ class _LiveCaptureScreenState extends ConsumerState<LiveCaptureScreen> {
                             tooltip: settings.soundEnabled
                                 ? 'Mute completion sound'
                                 : 'Unmute completion sound',
-                            icon: settings.soundEnabled
-                                ? Icons.volume_up_outlined
-                                : Icons.volume_off_outlined,
+                            customIcon: settings.soundEnabled
+                                ? AppIconGlyph.soundOn
+                                : AppIconGlyph.soundOff,
                             accentColor:
                                 settings.soundEnabled ? accentColor : null,
                             onPressed: () =>
@@ -298,7 +299,7 @@ class _LiveCaptureScreenState extends ConsumerState<LiveCaptureScreen> {
                           HorizonGlassButton(
                             key: const ValueKey<String>('live_scale_setup_btn'),
                             tooltip: 'Scale Setup / Bindkey',
-                            icon: Icons.vpn_key_outlined,
+                            customIcon: AppIconGlyph.bindkey,
                             onPressed: () => _openScaleConfigDialog(
                               context,
                               ref,

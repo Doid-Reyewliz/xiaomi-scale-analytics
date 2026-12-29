@@ -8,6 +8,7 @@ import 'package:xiaomi_scale_analytics/core/domain/entities/enums.dart';
 import 'package:xiaomi_scale_analytics/core/domain/providers/core_providers.dart';
 import 'package:xiaomi_scale_analytics/core/domain/repositories/ble_scale_data_source.dart';
 import 'package:xiaomi_scale_analytics/core/errors/app_exception.dart';
+import 'package:xiaomi_scale_analytics/core/theme/app_icons.dart';
 
 import 'widget_test_helpers.dart';
 
@@ -495,10 +496,20 @@ void main() {
 
     final toggleBtn = find.byKey(const ValueKey<String>('live_sound_toggle_btn'));
     expect(toggleBtn, findsOneWidget);
-    expect(find.byIcon(Icons.volume_up_outlined), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is AppIcon && w.glyph == AppIconGlyph.soundOn,
+      ),
+      findsOneWidget,
+    );
     await tester.tap(toggleBtn);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.volume_off_outlined), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is AppIcon && w.glyph == AppIconGlyph.soundOff,
+      ),
+      findsOneWidget,
+    );
 
     ble.emitReading(
       BleScaleReading(
@@ -519,7 +530,12 @@ void main() {
     // 4. Unmute sound via AppBar toggle -> plays confirmation chime
     await tester.tap(toggleBtn);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.volume_up_outlined), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is AppIcon && w.glyph == AppIconGlyph.soundOn,
+      ),
+      findsOneWidget,
+    );
     expect(env.soundService.playCount, 1);
   });
 

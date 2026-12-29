@@ -10,6 +10,7 @@ import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/reporting/presentation/screens/export_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/app_icons.dart';
 
 /// Tracks the current active route path across both NavigationBar taps and
 /// programmatic `router.go(...)` navigation.
@@ -276,32 +277,12 @@ class _AppShellScaffold extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  static const _destinations = <({IconData icon, IconData selectedIcon, String label})>[
-    (
-      icon: Icons.dashboard_outlined,
-      selectedIcon: Icons.dashboard_rounded,
-      label: 'Dashboard',
-    ),
-    (
-      icon: Icons.monitor_weight_outlined,
-      selectedIcon: Icons.monitor_weight_rounded,
-      label: 'Live Capture',
-    ),
-    (
-      icon: Icons.insights_outlined,
-      selectedIcon: Icons.insights_rounded,
-      label: 'Analytics',
-    ),
-    (
-      icon: Icons.ios_share_outlined,
-      selectedIcon: Icons.ios_share_rounded,
-      label: 'Export',
-    ),
-    (
-      icon: Icons.person_outline_rounded,
-      selectedIcon: Icons.person_rounded,
-      label: 'Profile',
-    ),
+  static const _destinations = <({AppIconGlyph glyph, String label})>[
+    (glyph: AppIconGlyph.dashboard, label: 'Dashboard'),
+    (glyph: AppIconGlyph.scale, label: 'Live Capture'),
+    (glyph: AppIconGlyph.analytics, label: 'Analytics'),
+    (glyph: AppIconGlyph.exportReport, label: 'Export'),
+    (glyph: AppIconGlyph.profile, label: 'Profile'),
   ];
 
   void _onSelect(int index) {
@@ -314,34 +295,13 @@ class _AppShellScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final localizedDestinations =
-        <({IconData icon, IconData selectedIcon, String label})>[
-          (
-            icon: _destinations[0].icon,
-            selectedIcon: _destinations[0].selectedIcon,
-            label: l10n.navDashboard,
-          ),
-          (
-            icon: _destinations[1].icon,
-            selectedIcon: _destinations[1].selectedIcon,
-            label: l10n.navLiveCapture,
-          ),
-          (
-            icon: _destinations[2].icon,
-            selectedIcon: _destinations[2].selectedIcon,
-            label: l10n.navAnalytics,
-          ),
-          (
-            icon: _destinations[3].icon,
-            selectedIcon: _destinations[3].selectedIcon,
-            label: l10n.navExport,
-          ),
-          (
-            icon: _destinations[4].icon,
-            selectedIcon: _destinations[4].selectedIcon,
-            label: l10n.navProfile,
-          ),
-        ];
+    final localizedDestinations = <({AppIconGlyph glyph, String label})>[
+      (glyph: _destinations[0].glyph, label: l10n.navDashboard),
+      (glyph: _destinations[1].glyph, label: l10n.navLiveCapture),
+      (glyph: _destinations[2].glyph, label: l10n.navAnalytics),
+      (glyph: _destinations[3].glyph, label: l10n.navExport),
+      (glyph: _destinations[4].glyph, label: l10n.navProfile),
+    ];
     final useRail = MediaQuery.sizeOf(context).width >= 840;
 
     if (useRail) {
@@ -355,8 +315,12 @@ class _AppShellScaffold extends StatelessWidget {
                 destinations: localizedDestinations
                     .map(
                       (d) => NavigationRailDestination(
-                        icon: Icon(d.icon),
-                        selectedIcon: Icon(d.selectedIcon),
+                        icon: AppIcon(d.glyph, size: 22),
+                        selectedIcon: AppIcon(
+                          d.glyph,
+                          size: 22,
+                          filled: true,
+                        ),
                         label: Text(d.label),
                       ),
                     )
@@ -393,8 +357,7 @@ class _FloatingExpressiveNavBar extends StatelessWidget {
   });
 
   final int selectedIndex;
-  final List<({IconData icon, IconData selectedIcon, String label})>
-      destinations;
+  final List<({AppIconGlyph glyph, String label})> destinations;
   final ValueChanged<int> onSelected;
 
   @override
@@ -446,8 +409,7 @@ class _FloatingExpressiveNavBar extends StatelessWidget {
                       final Widget tab = _BounceNavTab(
                         index: index,
                         total: destinations.length,
-                        icon: dest.icon,
-                        selectedIcon: dest.selectedIcon,
+                        glyph: dest.glyph,
                         label: dest.label,
                         selected: selected,
                         reducedMotion: reducedMotion,
@@ -474,8 +436,7 @@ class _BounceNavTab extends StatefulWidget {
   const _BounceNavTab({
     required this.index,
     required this.total,
-    required this.icon,
-    required this.selectedIcon,
+    required this.glyph,
     required this.label,
     required this.selected,
     required this.reducedMotion,
@@ -484,8 +445,7 @@ class _BounceNavTab extends StatefulWidget {
 
   final int index;
   final int total;
-  final IconData icon;
-  final IconData selectedIcon;
+  final AppIconGlyph glyph;
   final String label;
   final bool selected;
   final bool reducedMotion;
@@ -519,10 +479,11 @@ class _BounceNavTabState extends State<_BounceNavTab> {
     final bounceDuration =
         reducedMotion ? Duration.zero : const Duration(milliseconds: 340);
 
-    final Widget iconWidget = Icon(
-      widget.selected ? widget.selectedIcon : widget.icon,
-      size: widget.selected ? 20 : 22,
+    final Widget iconWidget = AppIcon(
+      widget.glyph,
+      size: widget.selected ? 21 : 22,
       color: fgColor,
+      filled: widget.selected,
     );
 
     final Widget bouncedIcon = reducedMotion || !widget.selected

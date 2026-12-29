@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../domain/entities/enums.dart';
+import 'app_icons.dart';
 import 'app_theme.dart';
 
 /// Full-bleed atmospheric top gradient header strictly driven by Material 3
@@ -139,13 +140,15 @@ class HorizonStageHeader extends StatelessWidget {
 class HorizonGlassButton extends StatelessWidget {
   const HorizonGlassButton({
     super.key,
-    required this.icon,
+    this.icon,
+    this.customIcon,
     required this.onPressed,
     this.tooltip,
     this.accentColor,
-  });
+  }) : assert(icon != null || customIcon != null);
 
-  final IconData icon;
+  final IconData? icon;
+  final AppIconGlyph? customIcon;
   final VoidCallback? onPressed;
   final String? tooltip;
   final Color? accentColor;
@@ -153,6 +156,9 @@ class HorizonGlassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final fgColor = onPressed == null
+        ? colorScheme.onSurfaceVariant.withValues(alpha: 0.4)
+        : (accentColor ?? colorScheme.onSurface);
 
     return Tooltip(
       message: tooltip ?? '',
@@ -166,12 +172,10 @@ class HorizonGlassButton extends StatelessWidget {
           child: SizedBox(
             width: 40,
             height: 40,
-            child: Icon(
-              icon,
-              size: 20,
-              color: onPressed == null
-                  ? colorScheme.onSurfaceVariant.withValues(alpha: 0.4)
-                  : (accentColor ?? colorScheme.onSurface),
+            child: Center(
+              child: customIcon != null
+                  ? AppIcon(customIcon!, size: 20, color: fgColor)
+                  : Icon(icon, size: 20, color: fgColor),
             ),
           ),
         ),

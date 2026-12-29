@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/horizon_widgets.dart';
 
@@ -24,6 +25,7 @@ class MetricGaugeCard extends StatefulWidget {
     required this.normalizedProgress,
     this.variant = MetricCardVariant.vitalTile,
     this.icon,
+    this.customIcon,
     this.subtitle,
     this.normRangeText,
     this.detailText,
@@ -38,6 +40,7 @@ class MetricGaugeCard extends StatefulWidget {
   final double normalizedProgress;
   final MetricCardVariant variant;
   final IconData? icon;
+  final AppIconGlyph? customIcon;
   final String? subtitle;
   final String? normRangeText;
   final String? detailText;
@@ -130,7 +133,10 @@ class _MetricGaugeCardState extends State<MetricGaugeCard> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                if (widget.icon != null) ...<Widget>[
+                if (widget.customIcon != null) ...<Widget>[
+                  AppIcon(widget.customIcon!, size: 16, color: statusColor),
+                  const SizedBox(width: 7),
+                ] else if (widget.icon != null) ...<Widget>[
                   Icon(widget.icon, size: 15, color: statusColor),
                   const SizedBox(width: 7),
                 ],
@@ -237,7 +243,14 @@ class _MetricGaugeCardState extends State<MetricGaugeCard> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                if (widget.icon != null) ...<Widget>[
+                if (widget.customIcon != null) ...<Widget>[
+                  AppIcon(
+                    widget.customIcon!,
+                    size: 16,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                ] else if (widget.icon != null) ...<Widget>[
                   Icon(
                     widget.icon,
                     size: 14,

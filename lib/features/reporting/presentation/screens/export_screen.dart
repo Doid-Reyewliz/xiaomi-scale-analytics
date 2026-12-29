@@ -10,6 +10,7 @@ import '../../../../core/domain/entities/app_settings.dart';
 import '../../../../core/domain/entities/enums.dart';
 import '../../../../core/domain/providers/core_providers.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/horizon_widgets.dart';
 import '../../../../core/utils/date_locale_utils.dart';
@@ -482,37 +483,31 @@ class _HealthConnectCard extends ConsumerWidget {
     final status = statusAsync.asData?.value;
 
     final String subtitle;
-    final IconData badgeIcon;
     final Color badgeColor;
     final Color badgeBg;
     if (status == null) {
       subtitle = 'Checking Health Connect availability...';
-      badgeIcon = Icons.sync_rounded;
       badgeColor = colorScheme.onSurfaceVariant;
       badgeBg = colorScheme.surfaceContainerLow;
     } else if (!status.available) {
       subtitle = 'Available on Android devices with Health Connect';
-      badgeIcon = Icons.health_and_safety_outlined;
       badgeColor = colorScheme.onSurfaceVariant;
       badgeBg = colorScheme.surfaceContainerLow;
     } else if (status.hasAllPermissions) {
       subtitle =
           'Auto-sync on · Weight, BIA, Steps & Sleep included in CSV/PDF exports (${status.grantedCount}/${status.requiredCount})';
-      badgeIcon = Icons.verified_rounded;
       badgeColor = AppTheme.colorForNormScheme(NormStatus.normal, colorScheme);
       badgeBg =
           AppTheme.containerColorForNormScheme(NormStatus.normal, colorScheme);
     } else if (status.canSync) {
       subtitle =
           'Partially connected (${status.grantedCount}/${status.requiredCount}) — tap to grant Sleep & Steps for exports';
-      badgeIcon = Icons.health_and_safety_rounded;
       badgeColor = AppTheme.colorForNormScheme(NormStatus.high, colorScheme);
       badgeBg =
           AppTheme.containerColorForNormScheme(NormStatus.high, colorScheme);
     } else {
       subtitle =
           'Sync weight & BIA to Health Connect and include Sleep & Steps in exports';
-      badgeIcon = Icons.health_and_safety_outlined;
       badgeColor = AppTheme.colorForNormScheme(NormStatus.low, colorScheme);
       badgeBg =
           AppTheme.containerColorForNormScheme(NormStatus.low, colorScheme);
@@ -535,7 +530,13 @@ class _HealthConnectCard extends ConsumerWidget {
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(badgeIcon, size: 20, color: badgeColor),
+                child: Center(
+                  child: AppIcon(
+                    AppIconGlyph.healthConnect,
+                    size: 20,
+                    color: badgeColor,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -726,10 +727,12 @@ class _BackupRestoreCardState extends ConsumerState<_BackupRestoreCard> {
                   color: colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  Icons.backup_outlined,
-                  size: 20,
-                  color: colorScheme.onPrimaryContainer,
+                child: Center(
+                  child: AppIcon(
+                    AppIconGlyph.backup,
+                    size: 20,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

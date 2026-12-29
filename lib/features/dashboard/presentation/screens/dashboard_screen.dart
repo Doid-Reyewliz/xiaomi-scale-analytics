@@ -10,6 +10,7 @@ import '../../../../core/domain/entities/measurement.dart';
 import '../../../../core/domain/entities/user_profile.dart';
 import '../../../../core/domain/providers/core_providers.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/horizon_widgets.dart';
 import '../../../../core/utils/date_locale_utils.dart';
@@ -331,7 +332,7 @@ class _DashboardContent extends ConsumerWidget {
       MetricGaugeCard(
         key: const ValueKey<String>('metric_card_bmi'),
         variant: MetricCardVariant.vitalTile,
-        icon: Icons.straighten_rounded,
+        customIcon: AppIconGlyph.bmi,
         label: l10n.metricBmi,
         valueText: metrics.bmi.toStringAsFixed(1),
         status: bmiStatus,
@@ -345,7 +346,7 @@ class _DashboardContent extends ConsumerWidget {
       MetricGaugeCard(
         key: const ValueKey<String>('metric_card_visceral_fat'),
         variant: MetricCardVariant.vitalTile,
-        icon: Icons.shield_outlined,
+        customIcon: AppIconGlyph.visceralFat,
         label: l10n.metricVisceralFat,
         valueText: metrics.visceralFat.toStringAsFixed(0),
         status: visceralStatus,
@@ -360,7 +361,7 @@ class _DashboardContent extends ConsumerWidget {
       MetricGaugeCard(
         key: const ValueKey<String>('metric_card_bmr'),
         variant: MetricCardVariant.vitalTile,
-        icon: Icons.local_fire_department_outlined,
+        customIcon: AppIconGlyph.bmr,
         label: l10n.metricBmr,
         valueText: '${metrics.bmrKcal.toStringAsFixed(0)} kcal',
         status: bmrStatus,
@@ -448,7 +449,7 @@ class _DashboardContent extends ConsumerWidget {
                         HorizonGlassButton(
                           key: const ValueKey<String>('dashboard_history_btn'),
                           tooltip: l10n.historyTitle,
-                          icon: Icons.history_rounded,
+                          customIcon: AppIconGlyph.history,
                           onPressed: () =>
                               showMeasurementHistorySheet(context, ref),
                         ),
@@ -458,7 +459,7 @@ class _DashboardContent extends ConsumerWidget {
                             'dashboard_manual_add_btn',
                           ),
                           tooltip: l10n.addManualWeighIn,
-                          icon: Icons.add_rounded,
+                          customIcon: AppIconGlyph.add,
                           onPressed: () => showManualWeighInDialog(
                             context,
                             ref,
@@ -628,7 +629,7 @@ class _DashboardContent extends ConsumerWidget {
                           MetricGaugeCard(
                             key: const ValueKey<String>('metric_card_body_fat'),
                             variant: MetricCardVariant.stageRow,
-                            icon: Icons.opacity_rounded,
+                            customIcon: AppIconGlyph.bodyFat,
                             label: l10n.metricBodyFat,
                             valueText:
                                 '${metrics.bodyFatPct.toStringAsFixed(1)}%',
@@ -647,7 +648,7 @@ class _DashboardContent extends ConsumerWidget {
                           MetricGaugeCard(
                             key: const ValueKey<String>('metric_card_muscle'),
                             variant: MetricCardVariant.stageRow,
-                            icon: Icons.fitness_center_rounded,
+                            customIcon: AppIconGlyph.muscle,
                             label: l10n.metricMuscleMass,
                             valueText:
                                 settings.formatWeight(metrics.muscleMassKg),
@@ -668,7 +669,7 @@ class _DashboardContent extends ConsumerWidget {
                           MetricGaugeCard(
                             key: const ValueKey<String>('metric_card_water'),
                             variant: MetricCardVariant.stageRow,
-                            icon: Icons.water_drop_outlined,
+                            customIcon: AppIconGlyph.water,
                             label: l10n.metricWater,
                             valueText:
                                 '${metrics.waterPct.toStringAsFixed(1)}%',
@@ -689,7 +690,7 @@ class _DashboardContent extends ConsumerWidget {
                               'metric_card_bone_mass',
                             ),
                             variant: MetricCardVariant.stageRow,
-                            icon: Icons.accessibility_new_rounded,
+                            customIcon: AppIconGlyph.bone,
                             label: l10n.metricBoneMass,
                             valueText:
                                 settings.formatWeight(metrics.boneMassKg),
@@ -777,12 +778,12 @@ class _TodayActivityCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(
-                  Icons.directions_walk_rounded,
-                  size: 14,
+                AppIcon(
+                  AppIconGlyph.activity,
+                  size: 16,
                   color: colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     l10n.metricTodayActivity,
