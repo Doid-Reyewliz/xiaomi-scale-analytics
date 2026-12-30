@@ -31,10 +31,16 @@ class ProfileScreen extends ConsumerWidget {
     final usersAsync = ref.watch(usersStreamProvider);
     final activeUserAsync = ref.watch(activeUserProvider);
     final activeUser = activeUserAsync.asData?.value;
+    final colorScheme = Theme.of(context).colorScheme;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
-      body: usersAsync.when(
+      body: HorizonBackdrop(
+        accentColor: colorScheme.secondary,
+        secondaryAccentColor: colorScheme.primary,
+        glowAlignment: const Alignment(0.78, -0.55),
+        reducedMotion: reducedMotion,
+        child: usersAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
           child: Padding(
@@ -163,6 +169,7 @@ class ProfileScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

@@ -243,10 +243,15 @@ class _LiveCaptureScreenState extends ConsumerState<LiveCaptureScreen> {
     }
 
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.paddingOf(context).bottom + 94,
-        ),
+      body: HorizonBackdrop(
+        accentColor: accentColor,
+        secondaryAccentColor: secondaryAccent,
+        glowAlignment: const Alignment(0.7, -0.55),
+        reducedMotion: reducedMotion,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 94,
+          ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -839,6 +844,7 @@ class _LiveCaptureScreenState extends ConsumerState<LiveCaptureScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -36,39 +36,45 @@ class DashboardScreen extends ConsumerWidget {
     final deltaAsync = ref.watch(sevenDayDeltaProvider);
 
     final users = usersAsync.asData?.value ?? const <UserProfile>[];
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: activeUserAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('Error loading user: $error')),
-        data: (user) {
-          if (user == null) {
-            return _NoUserEmptyState(
-              onCreateProfile: () => context.go('/profile'),
-            );
-          }
-
-          return latestAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) =>
-                Center(child: Text('Error loading measurements: $error')),
-            data: (latest) {
-              if (latest == null) {
-                return _NoMeasurementsEmptyState(
-                  userName: user.name,
-                  onStartWeighIn: () => context.go('/live-capture'),
-                );
-              }
-
-              return _DashboardContent(
-                users: users,
-                user: user,
-                latest: latest,
-                delta7d: deltaAsync.asData?.value,
+      body: HorizonBackdrop(
+        accentColor: colorScheme.primary,
+        secondaryAccentColor: colorScheme.tertiary,
+        glowAlignment: const Alignment(0.8, -0.55),
+        child: activeUserAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(child: Text('Error loading user: $error')),
+          data: (user) {
+            if (user == null) {
+              return _NoUserEmptyState(
+                onCreateProfile: () => context.go('/profile'),
               );
-            },
-          );
-        },
+            }
+
+            return latestAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) =>
+                  Center(child: Text('Error loading measurements: $error')),
+              data: (latest) {
+                if (latest == null) {
+                  return _NoMeasurementsEmptyState(
+                    userName: user.name,
+                    onStartWeighIn: () => context.go('/live-capture'),
+                  );
+                }
+
+                return _DashboardContent(
+                  users: users,
+                  user: user,
+                  latest: latest,
+                  delta7d: deltaAsync.asData?.value,
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

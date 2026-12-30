@@ -32,13 +32,19 @@ class AnalyticsScreen extends ConsumerWidget {
         ref.watch(appSettingsProvider).asData?.value ?? AppSettingsData.defaults;
     final period = ref.watch(analyticsPeriodProvider);
     final analyticsAsync = ref.watch(analyticsDataProvider);
+    final colorScheme = Theme.of(context).colorScheme;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final switchDuration = reducedMotion
         ? Duration.zero
         : const Duration(milliseconds: 240);
 
     return Scaffold(
-      body: analyticsAsync.when(
+      body: HorizonBackdrop(
+        accentColor: colorScheme.primary,
+        secondaryAccentColor: colorScheme.secondary,
+        glowAlignment: const Alignment(0.0, -0.60),
+        reducedMotion: reducedMotion,
+        child: analyticsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
           child: Padding(
@@ -185,6 +191,7 @@ class AnalyticsScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

@@ -7,9 +7,328 @@ import '../domain/entities/enums.dart';
 import 'app_icons.dart';
 import 'app_theme.dart';
 
-/// Full-bleed atmospheric top gradient header strictly driven by Material 3
-/// Expressive adaptive [ColorScheme] roles. Dissolves seamlessly into the
-/// scaffold background color with zero hard seam.
+class _HorizonBackdropScope extends InheritedWidget {
+  const _HorizonBackdropScope({required super.child});
+
+  static bool hasBackdrop(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<_HorizonBackdropScope>() !=
+        null;
+  }
+
+  @override
+  bool updateShouldNotify(covariant _HorizonBackdropScope oldWidget) => false;
+}
+
+/// Viewport-anchored wrapper that renders a fixed, smoothly animated Material 3
+/// Expressive atmospheric gradient behind scrolling screen content.
+///
+/// Scrolling [child] glides over the backdrop without moving or altering the
+/// gradient. Descendant [HorizonStageHeader] widgets automatically skip drawing
+/// a duplicate scrolling gradient when placed inside a [HorizonBackdrop].
+class HorizonBackdrop extends StatelessWidget {
+  const HorizonBackdrop({
+    super.key,
+    required this.accentColor,
+    required this.child,
+    this.secondaryAccentColor,
+    this.glowAlignment = const Alignment(0.75, -0.55),
+    this.reducedMotion,
+    this.enableAmbientAnimation,
+  });
+
+  final Color accentColor;
+  final Color? secondaryAccentColor;
+  final Alignment glowAlignment;
+  final bool? reducedMotion;
+  final bool? enableAmbientAnimation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveReducedMotion =
+        reducedMotion ?? MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        Positioned.fill(
+          child: IgnorePointer(
+            child: HorizonAnimatedBackdrop(
+              key: const ValueKey<String>('horizon_fixed_backdrop'),
+              accentColor: accentColor,
+              secondaryAccentColor: secondaryAccentColor,
+              glowAlignment: glowAlignment,
+              reducedMotion: effectiveReducedMotion,
+              enableAmbientAnimation: enableAmbientAnimation,
+            ),
+          ),
+        ),
+        _HorizonBackdropScope(child: child),
+      ],
+    );
+  }
+}
+
+/// Living, smoothly animated atmospheric gradient canvas fixed to the viewport.
+///
+/// Uses a serene 14-second seamless Lissajous aurora drift across two radial
+/// blooms blended with the live Material You [accentColor] and
+/// [secondaryAccentColor], dissolving seamlessly into [Scaffold.backgroundColor].
+/// Automatically disables the ambient loop under reduced motion or headless
+/// `TestWidgetsFlutterBinding` unless [enableAmbientAnimation] is explicitly set.
+class HorizonAnimatedBackdrop extends StatefulWidget {
+  const HorizonAnimatedBackdrop({
+    super.key,
+    required this.accentColor,
+    this.secondaryAccentColor,
+    this.glowAlignment = const Alignment(0.75, -0.55),
+    this.reducedMotion = false,
+    this.enableAmbientAnimation,
+  });
+
+  final Color accentColor;
+  final Color? secondaryAccentColor;
+  final Alignment glowAlignment;
+  final bool reducedMotion;
+  final bool? enableAmbientAnimation;
+
+  @override
+  State<HorizonAnimatedBackdrop> createState() =>
+      _HorizonAnimatedBackdropState();
+}
+
+class _HorizonAnimatedBackdropState extends State<HorizonAnimatedBackdrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  bool get _shouldAnimate {
+    if (widget.reducedMotion) return false;
+    if (widget.enableAmbientAnimation != null) {
+      return widget.enableAmbientAnimation!;
+    }
+    // Active on real apps (WidgetsFlutterBinding), quiescent under flutter_test
+    // so pumpAndSettle() never hangs waiting on an ambient background loop.
+    return WidgetsBinding.instance is WidgetsFlutterBinding;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 14),
+    );
+    _syncAnimationState();
+  }
+
+  @override
+  void didUpdateWidget(covariant HorizonAnimatedBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reducedMotion != widget.reducedMotion ||
+        oldWidget.enableAmbientAnimation != widget.enableAmbientAnimation) {
+      _syncAnimationState();
+    }
+  }
+
+  void _syncAnimationState() {
+    if (_shouldAnimate) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      _controller.value = 0.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = Theme.of(context).scaffoldBackgroundColor;
+    final secondary = widget.secondaryAccentColor ?? widget.accentColor;
+
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: widget.accentColor),
+        duration: widget.reducedMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 520),
+        curve: Curves.easeOutCubic,
+        builder: (context, animatedPrimary, _) {
+          final primary = animatedPrimary ?? widget.accentColor;
+          return TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: secondary),
+            duration: widget.reducedMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 520),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedSecondary, _) {
+              final sec = animatedSecondary ?? secondary;
+              return AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  return CustomPaint(
+                    painter: _HorizonBackdropPainter(
+                      phase: _controller.value,
+                      primary: primary,
+                      secondary: sec,
+                      surface: surface,
+                      baseGlowAlignment: widget.glowAlignment,
+                      isDark: isDark,
+                    ),
+                    size: Size.infinite,
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HorizonBackdropPainter extends CustomPainter {
+  _HorizonBackdropPainter({
+    required this.phase,
+    required this.primary,
+    required this.secondary,
+    required this.surface,
+    required this.baseGlowAlignment,
+    required this.isDark,
+  });
+
+  final double phase;
+  final Color primary;
+  final Color secondary;
+  final Color surface;
+  final Alignment baseGlowAlignment;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    // Solid base canvas
+    canvas.drawRect(rect, Paint()..color = surface);
+
+    final angle = phase * 2.0 * math.pi;
+    final breath = 0.5 + 0.5 * math.sin(angle);
+    final topAlpha = (isDark ? 0.34 : 0.22) + (isDark ? 0.06 : 0.04) * breath;
+
+    // 1. Eased vertical atmospheric base gradient dissolving into surface
+    final basePaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          Color.alphaBlend(primary.withValues(alpha: topAlpha), surface),
+          Color.alphaBlend(
+            primary.withValues(alpha: topAlpha * 0.68),
+            surface,
+          ),
+          Color.alphaBlend(
+            secondary.withValues(alpha: topAlpha * 0.36),
+            surface,
+          ),
+          Color.alphaBlend(
+            secondary.withValues(alpha: topAlpha * 0.14),
+            surface,
+          ),
+          Color.alphaBlend(
+            secondary.withValues(alpha: topAlpha * 0.03),
+            surface,
+          ),
+          surface,
+        ],
+        stops: const <double>[0.0, 0.14, 0.28, 0.44, 0.58, 0.72],
+      ).createShader(rect);
+    canvas.drawRect(rect, basePaint);
+
+    // 2. Primary drifting aurora bloom (smooth Lissajous figure-8 orbit)
+    final gx1 =
+        (baseGlowAlignment.x + 0.32 * math.sin(angle)).clamp(-0.95, 0.95);
+    final gy1 = (baseGlowAlignment.y + 0.14 * math.sin(angle * 2.0))
+        .clamp(-0.92, -0.18);
+    final r1 = 0.78 + 0.10 * math.cos(angle);
+    final bloom1Alpha =
+        (isDark ? 0.28 : 0.18) + (isDark ? 0.06 : 0.04) * math.cos(angle);
+    final bloom1Paint = Paint()
+      ..shader = RadialGradient(
+        center: Alignment(gx1, gy1),
+        radius: r1,
+        colors: <Color>[
+          secondary.withValues(alpha: bloom1Alpha),
+          primary.withValues(alpha: bloom1Alpha * 0.42),
+          primary.withValues(alpha: bloom1Alpha * 0.10),
+          Colors.transparent,
+        ],
+        stops: const <double>[0.0, 0.38, 0.70, 1.0],
+      ).createShader(rect);
+    canvas.drawRect(rect, bloom1Paint);
+
+    // 3. Secondary counter-drifting aurora bloom on opposite upper quadrant
+    final gx2 =
+        (-baseGlowAlignment.x * 0.8 + 0.28 * math.cos(angle)).clamp(-0.95, 0.95);
+    final gy2 = (-0.68 + 0.16 * math.sin(angle)).clamp(-0.92, -0.22);
+    final r2 = 0.68 + 0.08 * math.sin(angle);
+    final bloom2Alpha =
+        (isDark ? 0.22 : 0.14) + (isDark ? 0.05 : 0.03) * breath;
+    final bloom2Paint = Paint()
+      ..shader = RadialGradient(
+        center: Alignment(gx2, gy2),
+        radius: r2,
+        colors: <Color>[
+          primary.withValues(alpha: bloom2Alpha),
+          secondary.withValues(alpha: bloom2Alpha * 0.35),
+          Colors.transparent,
+        ],
+        stops: const <double>[0.0, 0.48, 1.0],
+      ).createShader(rect);
+    canvas.drawRect(rect, bloom2Paint);
+
+    // 4. Seamless bottom dissolve scrim so the lower viewport is always pure
+    // scaffoldBackgroundColor with zero visible boundary.
+    final dissolvePaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          surface.withValues(alpha: 0.0),
+          surface.withValues(alpha: 0.0),
+          surface.withValues(alpha: 0.16),
+          surface.withValues(alpha: 0.48),
+          surface.withValues(alpha: 0.80),
+          surface.withValues(alpha: 0.96),
+          surface,
+        ],
+        stops: const <double>[0.0, 0.22, 0.36, 0.50, 0.62, 0.72, 0.80],
+      ).createShader(rect);
+    canvas.drawRect(rect, dissolvePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HorizonBackdropPainter oldDelegate) {
+    return oldDelegate.phase != phase ||
+        oldDelegate.primary != primary ||
+        oldDelegate.secondary != secondary ||
+        oldDelegate.surface != surface ||
+        oldDelegate.baseGlowAlignment != baseGlowAlignment ||
+        oldDelegate.isDark != isDark;
+  }
+}
+
+/// Top editorial stage header inside a screen.
+///
+/// When mounted inside a [HorizonBackdrop], renders transparently over the
+/// fixed animated backdrop so scrolling never moves the gradient. When used
+/// standalone, draws its own seamless Material 3 Expressive top gradient.
 class HorizonStageHeader extends StatelessWidget {
   const HorizonStageHeader({
     super.key,
@@ -30,8 +349,17 @@ class HorizonStageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final topInset = MediaQuery.paddingOf(context).top;
+    final paddedChild = Padding(
+      padding: EdgeInsets.only(top: topInset),
+      child: Padding(padding: padding, child: child),
+    );
+
+    if (_HorizonBackdropScope.hasBackdrop(context)) {
+      return paddedChild;
+    }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = Theme.of(context).scaffoldBackgroundColor;
     final secondary = secondaryAccentColor ?? accentColor;
 
@@ -126,10 +454,7 @@ class HorizonStageHeader extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.only(top: topInset),
-            child: Padding(padding: padding, child: child),
-          ),
+          paddedChild,
         ],
       ),
     );

@@ -43,10 +43,15 @@ class ExportScreen extends ConsumerWidget {
         DateLocaleUtils.formatDateForLocale(exportState.end, locale);
 
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.paddingOf(context).bottom + 108,
-        ),
+      body: HorizonBackdrop(
+        accentColor: colorScheme.primary,
+        secondaryAccentColor: colorScheme.tertiary,
+        glowAlignment: const Alignment(0.8, -0.58),
+        reducedMotion: reducedMotion,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 108,
+          ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -436,6 +441,7 @@ class ExportScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
